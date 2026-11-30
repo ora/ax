@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.0](https://github.com/ora/ax/compare/v0.15.0...v0.16.0) (2026-11-30)
+
+
+### Features
+
+* attribute AX commands on Ora API calls ([#119](https://github.com/ora/ax/issues/119)) ([727c637](https://github.com/ora/ax/commit/727c63743ac9d48748e84b1124eb4cdd8b5f8180))
+
 ## [0.15.0](https://github.com/ora/ax/compare/v0.14.0...v0.15.0) (2026-11-25)
 
 
