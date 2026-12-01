@@ -4,8 +4,8 @@
  * output) plus ora's attribution of where the agent got the target from.
  */
 export interface JourneyStep {
-	id: number;
-	turn: number;
+	id?: number; // Tool nodes carry the ID used by referrer edges.
+	turn?: number;
 	type: string; // "text" | "tool_call" | "tool_result" | …
 	kind?: string; // for text steps: "reasoning" | "text" | "output"
 	text?: string;
@@ -19,6 +19,7 @@ export interface JourneyStep {
 	status?: number;
 	duration_ms?: number;
 	is_error?: boolean;
+	result_count?: number; // Compact AX graph carries the displayed search hit count.
 	output_structured?: { body?: string; links?: Array<{ title?: string; url?: string }> };
 	elapsed_ms?: number;
 	attribution?: {

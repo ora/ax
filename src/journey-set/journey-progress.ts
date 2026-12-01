@@ -1,7 +1,7 @@
 import type { AxClient } from "../api/sets";
 import { runIsLive, type StandaloneEvidence, type StandaloneRun } from "../api/standalone";
+import { graphLines } from "../ui/graph";
 import { LivePanel } from "../ui/panel";
-import { transcriptLines } from "../ui/run-transcript";
 
 /** Report the last durable state even when the live connection ends early. */
 export async function watchRun(
@@ -17,8 +17,8 @@ export async function watchRun(
 			panel?.open();
 			await client.followRun(
 				run.runId,
-				(transcript) =>
-					panel?.draw(transcriptLines(transcript, process.stdout.columns ?? 80), "Running"),
+				({ steps, totalSteps }) =>
+					panel?.draw(graphLines(steps, run.goal, false, totalSteps), "Running"),
 				signal,
 			);
 		} catch (error) {

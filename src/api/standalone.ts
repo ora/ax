@@ -1,3 +1,5 @@
+import type { JourneyStep } from "./platform";
+
 /** A standalone evaluation on Ora's front, created using POST /ax/v1/runs. */
 export interface StandaloneRequest {
 	goal: string;
@@ -8,6 +10,12 @@ export interface StandaloneRequest {
 export type TranscriptEntry =
 	| { role: "user" | "assistant"; text: string }
 	| { role: "tool"; name: string };
+
+export interface RunTrajectory {
+	steps: JourneyStep[];
+	/** Older APIs include all steps in the array; compact graphs separate the original count. */
+	totalSteps?: number;
+}
 
 export interface StandaloneRun {
 	runId: string;
@@ -37,7 +45,8 @@ export interface StandaloneEvidence extends StandaloneRun {
 	inputTokens: number | null;
 	outputTokens: number | null;
 	costUsd: number | null;
-	transcript: TranscriptEntry[];
+	trajectory: RunTrajectory | null;
+	transcript?: TranscriptEntry[];
 }
 
 export function runIsLive(run: StandaloneRun): boolean {

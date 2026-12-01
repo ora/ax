@@ -74,18 +74,28 @@ function clientOver(answers: { status: number; body: unknown }[]) {
 }
 
 describe("createSetsClient", () => {
-	it("opens the AX standalone stream with the run ID, and reads only live transcript snapshots", async () => {
-		const transcript = [{ role: "assistant", text: "Found it." }];
-		const event = (name: string) => `event: ${name}\ndata: ${JSON.stringify({ transcript })}\n\n`;
+	it("opens the AX standalone stream with the run ID, and reads both compact and historical graph snapshots", async () => {
+		const steps = [{ id: 1, type: "tool_call", action: "search", input_display: "pricing" }];
+		const event = (name: string, body: unknown) =>
+			`event: ${name}\ndata: ${JSON.stringify(body)}\n\n`;
 		const fetched = vi
 			.fn()
-			.mockResolvedValue(new Response(event("trajectory") + event("transcript")));
+			.mockResolvedValue(
+				new Response(
+					event("insight", { steps }) +
+						event("trajectory", { steps }) +
+						event("trajectory", { steps, totalSteps: 4, transcript: [] }),
+				),
+			);
 		const { credential } = fakeCredential();
 		const client = createSetsClient({ base: BASE, credential, fetch: fetched });
 		const onSnapshot = vi.fn();
 		await client.followRun("run id", onSnapshot, new AbortController().signal);
 		expect(fetched.mock.calls[0][0]).toBe(`${BASE}/ax/v1/runs/run%20id/stream`);
-		expect(onSnapshot.mock.calls).toEqual([[transcript]]);
+		expect(onSnapshot.mock.calls).toEqual([
+			[{ steps, totalSteps: undefined }],
+			[{ steps, totalSteps: 4 }],
+		]);
 	});
 
 	it("calls each operation at its path under /ax/v1 with the credential's bearer, and returns the body as served", async () => {

@@ -1,8 +1,7 @@
 import pc from "picocolors";
 import { runIsLive, type StandaloneEvidence } from "../api/standalone";
 import { plain, stdoutWidth } from "../ui/ansi";
-
-import { transcriptLines } from "../ui/run-transcript";
+import { graphLines } from "../ui/graph";
 
 const wide = () => stdoutWidth(60, 120);
 
@@ -36,10 +35,10 @@ export function printRun(evidence: StandaloneEvidence, json: boolean): void {
 		process.stdout.write(`${JSON.stringify(evidence, null, 2)}\n`);
 		return;
 	}
-	// Older servers may only have the goal. The JSON mode above always returns the served document.
-	for (const row of transcriptLines(evidence.transcript ?? [{ role: "user", text: evidence.goal }]))
-		console.log(row);
-	if (runIsLive(evidence)) console.log(`  ${evidence.state}`);
+	const live = runIsLive(evidence);
+	const { steps, totalSteps } = evidence.trajectory ?? { steps: [] };
+	for (const row of graphLines(steps, evidence.goal, !live, totalSteps)) console.log(row);
+	if (live) console.log(`  ${evidence.state}`);
 	else for (const row of outcomeLines(evidence)) console.log(row);
 	if (evidence.reportUrl) console.log(`  Report: ${plain(evidence.reportUrl)}`);
 }

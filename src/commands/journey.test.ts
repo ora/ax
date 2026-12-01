@@ -22,6 +22,21 @@ const evidence = {
 	costUsd: 0,
 	numTurns: 2,
 	durationMs: 3000,
+	trajectory: {
+		totalSteps: 5,
+		steps: [
+			{ type: "text", kind: "reasoning", text: "Check the docs." },
+			{ type: "tool_call", id: 2, tool: "WebSearch", input_display: "API docs", result_count: 3 },
+			{
+				type: "tool_call",
+				id: 3,
+				tool: "WebFetch",
+				input_display: "https://example.com/docs",
+				status: 200,
+				attribution: { referrer: { step_id: 2 } },
+			},
+		],
+	},
 	transcript: [
 		{ role: "user", text: goal },
 		{ role: "tool", name: "WebFetch" },
@@ -52,7 +67,7 @@ function server(refusal?: { status: number; body: { code: string; message: strin
 					return Response.json({ code: "SET_NOT_FOUND" }, { status: 404 });
 				case "/ax/v1/runs/run-one/stream":
 					return new Response(
-						`event: transcript\ndata: ${JSON.stringify({ transcript: evidence.transcript })}\n\n`,
+						`event: trajectory\ndata: ${JSON.stringify({ ...evidence.trajectory, transcript: evidence.transcript })}\n\n`,
 					);
 				case "/ax/v1/runs/run-one":
 					return Response.json(evidence);
@@ -93,7 +108,7 @@ describe("a standalone evaluation on Ora's front", () => {
 		expect(requests[1].body).toEqual({ goal });
 	});
 
-	it("passes the site and precise model and prints the recorded transcript and report in the terminal", async () => {
+	it("passes the site and precise model and draws the recorded journey and prints the report in the terminal", async () => {
 		const { requests, human } = server();
 		expect(
 			await journeyCommand({
@@ -110,8 +125,11 @@ describe("a standalone evaluation on Ora's front", () => {
 		});
 		const lines = human.mock.calls.flat().join("\n");
 		expect(lines).toContain(goal);
-		expect(lines).toContain("WebFetch");
-		expect(lines).toContain("See the docs.");
+		expect(lines).toContain("5 steps");
+		expect(lines).toContain("Check the docs.");
+		expect(lines).toContain("3 results");
+		expect(lines).toContain("example.com/docs");
+		expect(lines).toContain("╰──");
 		expect(lines).toContain(reportUrl);
 	});
 

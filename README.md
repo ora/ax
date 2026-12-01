@@ -364,24 +364,15 @@ ax run view <run-id> [--watch] [--wait <minutes>] [--json]
 ax run "Find the API docs and how to authenticate. Fetch the actual pages to verify." --domain stripe.com
 ```
 
-AX prints the run ID at launch. In a terminal, it shows the transcript as the run progresses. Use `ax run view <run-id>` to read the saved result or add `--watch` to follow an active run.
+AX prints the run ID and draws the journey as it happens. The graph shows searches, page visits, short notes, and the links between actions. Use `ax run view <run-id>` to reopen the graph or add `--watch` to follow an active run.
 
-The transcript starts with your goal. Assistant messages carry `role` and `text`. Tool entries carry `role: "tool"` and the tool's `name`. A queued run can contain just the goal.
-
-```text
-  You  Find the API docs and how to authenticate.
-  Tool  WebFetch
-  Agent  The API reference is at https://docs.stripe.com/api. Authenticate with your secret API key.
-
-  ────────────────────────────────────────────────────
-  ✓ completed  2 turns · 8.2s · 731 tokens
-```
+With `--json`, the saved document contains both the compact `trajectory` used to draw the graph and the `transcript`. The transcript starts with the submitted goal and includes recorded assistant messages and tool names. A queued run can contain just the goal and an empty graph.
 
 | Flag | Effect |
 |---|---|
 | `--domain <d>` | Optional target site. Claude Code and Codex receive it as a prompt hint. For `claude-consumer` and `chatgpt-consumer`, name the site in your goal to ensure the agent sees it. |
 | `--agent <id>` | One agent as `harness` or `harness/model`, for example `codex/gpt-5.4-mini`. Omit to use the plan default. |
-| `--json` | The saved run document, including the transcript, execution state, usage and Studio report link when enabled. |
+| `--json` | The saved run document, including the trajectory, transcript, execution state, usage and Studio report link when enabled. |
 
 Existing standalone commands using `--harness` or `--model` still work. For a set, use `--agent` for one selection or `--agents` for a comma-separated list.
 

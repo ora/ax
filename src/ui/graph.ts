@@ -55,12 +55,12 @@ function iconFor(step: JourneyStep): string {
 	return "🌐";
 }
 
-function nodeFor(step: JourneyStep, labelCap: number): GraphNode {
+function nodeFor(step: JourneyStep, id: number, labelCap: number): GraphNode {
 	if (isSearchStep(step)) {
 		const query = step.input_display ?? String(step.input?.query ?? "search");
-		const hits = step.output_structured?.links?.length;
+		const hits = step.result_count ?? step.output_structured?.links?.length;
 		return {
-			id: step.id,
+			id,
 			kind: "search",
 			icon: "🔍",
 			label: squeeze(`"${query}"`, labelCap),
@@ -87,7 +87,7 @@ function nodeFor(step: JourneyStep, labelCap: number): GraphNode {
 	}
 
 	return {
-		id: step.id,
+		id,
 		kind: "fetch",
 		icon: iconFor(step),
 		label: squeeze(`${host ?? "?"}${path ?? ""}`, labelCap),
@@ -138,9 +138,9 @@ export function buildJourneyTree(
 			if (note) queuedNotes.push(squeeze(note, noteCap));
 			continue;
 		}
-		if (step.type !== "tool_call") continue;
+		if (step.type !== "tool_call" || step.id === undefined) continue;
 
-		const node = nodeFor(step, labelCap);
+		const node = nodeFor(step, step.id, labelCap);
 		node.notes = queuedNotes;
 		queuedNotes = [];
 		nodesByStep.set(step.id, node);
@@ -169,10 +169,10 @@ export function buildJourneyTree(
 }
 
 /** "9 steps · 3 reasoning · 1 search" — zero parts omitted (except the total). */
-export function journeySummary(steps: JourneyStep[]): string {
+export function journeySummary(steps: JourneyStep[], totalSteps = steps.length): string {
 	const thinking = steps.filter((s) => s.kind === "reasoning").length;
 	const searching = steps.filter((s) => s.type === "tool_call" && isSearchStep(s)).length;
-	const parts = [`${pc.bold(String(steps.length))} steps`];
+	const parts = [`${pc.bold(String(totalSteps))} steps`];
 	if (thinking) parts.push(`${pc.bold(String(thinking))} reasoning`);
 	if (searching) parts.push(`${pc.bold(String(searching))} search${searching === 1 ? "" : "es"}`);
 	return parts.join(pc.dim("  ·  "));
@@ -237,4 +237,19 @@ export function drawJourneyTree(tree: JourneyTree): string[] {
 		rows.push(...tree.looseNotes.map(noteLine));
 	}
 	return rows;
+}
+
+// The attribution tree plus its one-line tally, indented to match the report.
+// `settled` false paints the newest box as the live/active node.
+export function graphLines(
+	steps: JourneyStep[],
+	intent: string,
+	settled: boolean,
+	totalSteps = steps.length,
+): string[] {
+	return [
+		`  ${journeySummary(steps, totalSteps)}`,
+		"",
+		...drawJourneyTree(buildJourneyTree(steps, intent, settled)).map((row) => `  ${row}`),
+	];
 }

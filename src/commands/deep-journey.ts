@@ -29,7 +29,7 @@ import {
 	type Word,
 } from "../report/next-line";
 import { flow, plain, stdoutWidth } from "../ui/ansi";
-import { buildJourneyTree, drawJourneyTree, journeySummary } from "../ui/graph";
+import { graphLines } from "../ui/graph";
 import { LivePanel } from "../ui/panel";
 import { spinner } from "../ui/spinner";
 
@@ -175,16 +175,6 @@ function toGraphStep(step: JourneyTrajectoryStep): JourneyStep {
 				}
 			: undefined,
 	};
-}
-
-// The attribution tree plus its one-line tally, indented to match the report.
-// `settled` false paints the newest box as the live/active node.
-function graphLines(steps: JourneyStep[], intent: string, settled: boolean): string[] {
-	return [
-		`  ${journeySummary(steps)}`,
-		"",
-		...drawJourneyTree(buildJourneyTree(steps, intent, settled)).map((row) => `  ${row}`),
-	];
 }
 
 // --- Finale ---
