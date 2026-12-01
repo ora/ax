@@ -191,8 +191,10 @@ jobs:
       # serves. A diff means ora.ai shipped a contract this build has not been
       # generated against - the red build IS the drift alarm. Fix: pnpm
       # contract:gen, review, commit.
-      - name: Regenerate from https://ora.ai/api/openapi.json
-        run: pnpm contract:gen
+      - name: Regenerate from the published audit and platform API contracts
+        run: |
+          pnpm contract:gen
+          pnpm contract:gen:front
 
       - name: Fail on drift
         run: git diff --exit-code src/contract

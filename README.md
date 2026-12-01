@@ -30,8 +30,39 @@ Commands:
 - **`webmcp-audit <url>`** — audit a page's `document.modelContext` tools in a real browser. Works on any http(s) URL, localhost included, so you can check a surface before you publish it. Measures the page the way ora's capture worker does and has ora score it; nothing is stored, published, or ranked.
 - **`journey --domain <site>`** — run a real AI agent at a site on one of ora's curated tasks through the public journey API: no key, no workspace. A partner API key unlocks a goal of your own and a larger allowance. `ax deep-journey <url>` is a supported alias.
 - **`run "<goal>"`** — run one evaluation on Ora's front. For multiple goals, harnesses or repeats use [`ax run set create`](#evaluation-sets). Both require a sign-in or API key for Ora's front.
+- **`front`** — create sites, configure website connections, and manage an existing Front. [Site management guide](#manage-an-agent-front-site).
 - **`skill [name]`** — list, print, or install ora's agent skills, digest-verified from the public registry.
 - **`generate-files <domain>`** — draft the files agents look for on a site (`ard.json`, `ai-catalog.json`, `poppy.json`, `llms.txt`, a `robots.txt` edit, an API catalog, MCP server cards), filled in from ora's last scan of the domain.
+
+## Manage an Agent Front site
+
+Set `ORA_API_KEY` to a platform API key from your organization. Each command's
+`--help` lists its required scope. Creating a site requires `front.sites:write`
+and a work email on the site's domain. Saving the website connection requires
+`front.connect:write` and an organization owner or admin.
+
+```sh
+npx ax front sites create acme.com
+npx ax front sites list
+npx ax front hosting detect --url acme.com
+npx ax front connect acme.com --method nextjs
+npx ax front connection install get acme.com
+# After deploying the transmitter, verify that traffic reaches Front.
+npx ax front connection checks create acme.com
+npx ax front sites get acme.com --json
+```
+
+`front connect` saves the connection method for an existing site. On a terminal,
+running it without arguments prompts for the hostname and method. Use
+`front connection update <site> --file connection.json` for managed CDN and DNS
+settings. The install response gives the steps for your stack.
+
+Browse site management commands with `ax front --help` and a group's `--help`.
+Commands take the same resource names as `ora front`. Pass a JSON body with
+`--file path.json` or `--file -` for stdin. Body flags override fields in a file.
+Use `ax front sites stream <site> --json` for newline-delimited events, or add
+`--watch` to site creation to follow its returned stream. Ctrl-C stops watching.
+`ORA_PLATFORM_URL` selects the platform API origin.
 
 ## audit
 

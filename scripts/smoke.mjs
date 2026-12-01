@@ -105,6 +105,15 @@ check("--help and -h show the curated screen, the same one as bare ax", () => {
 	}
 });
 
+check("front shortcuts are reachable in the bundled CLI", () => {
+	for (const [args, expected] of [
+		[["front", "sites", "create", "--help"], "front.sites:write"],
+		[["front", "connect", "--help"], "front.connect:write"],
+	]) {
+		if (!ax(args).includes(expected)) throw new Error(`Missing ${expected} in ${args.join(" ")}`);
+	}
+});
+
 check("audit --help exits 0", () => ax(["audit", "--help"]));
 check("webmcp-audit --help exits 0", () => ax(["webmcp-audit", "--help"]));
 check("deep-journey --help exits 0", () => ax(["deep-journey", "--help"]));

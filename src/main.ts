@@ -16,6 +16,7 @@ import { skillCommand } from "./commands/skill";
 import { webmcpAuditCommand } from "./commands/webmcp-audit";
 import { whoamiCommand } from "./commands/whoami";
 import { loadLocalEnv } from "./env";
+import { frontCommand } from "./front/command";
 import { axCall, type NextStep, placeholder, printNext } from "./report/next-line";
 
 const NAME = "ax";
@@ -469,6 +470,7 @@ function helpScreen(): string {
 		`    run set create ${d("<goal>... --levels")} ${d("A set of journeys: goals × agents × levels of help, run, graded and counted by ora (needs ax login)")}`,
 		`    run view ${d("<run-id>")}  ${d("Open a standalone run")}`,
 		`    run set list${d("|")}view${d("|")}cancel ${d("Your organization's sets: list them, follow one live (--watch), stop one")}`,
+		`    front                ${d("Create sites, configure website connections, and manage Agent Front (ORA_API_KEY)")}`,
 		`    skill ${d("[name]")}        ${d("List, print, or install ora's agent skills")}`,
 		`    generate-files ${d("<domain>")} ${d("Draft a domain's agent files: ARD catalog, poppy.json, llms.txt, robots.txt edit, …")}`,
 		`    learn                ${d("Print the ax workflow from ora's skill")}`,
@@ -492,6 +494,8 @@ function helpScreen(): string {
 		`    ${g} ${NAME} run "Find the API docs and how to authenticate" --domain stripe.com`,
 		`    ${g} ${NAME} run set create "Find how to create an issue from the API" --domain linear.app --agents claude-code,codex --levels --watch   ${d("# a set of journeys")}`,
 		`    ${g} ${NAME} run set list   ${d("# your organization's sets; then run set view <id>, run set cancel <id>")}`,
+		`    ${g} ${NAME} front sites create acme.com`,
+		`    ${g} ${NAME} front connect acme.com --method nextjs`,
 		`    ${g} ${NAME} generate-files example.com --out public`,
 		`    ${g} ${NAME} learn`,
 		"",
@@ -578,6 +582,7 @@ const root = defineCommand({
 		description: "Score any site's agent readiness — and watch real AI agents navigate it",
 	},
 	subCommands: {
+		front: frontCommand(),
 		audit,
 		"webmcp-audit": webmcpAudit,
 		"deep-journey": deepJourney,

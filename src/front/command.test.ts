@@ -1,0 +1,193 @@
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { runCommand } from "citty";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { frontCommand } from "./command";
+
+const base = "http://127.0.0.1:8080";
+const endpoint = `${base}/studio/v1/front`;
+const calls: { url: string; init?: RequestInit }[] = [];
+let respond: (url: string) => Response;
+let stdout = "";
+let stderr = "";
+let previousExit: typeof process.exitCode;
+
+beforeEach(() => {
+	previousExit = process.exitCode;
+	calls.length = 0;
+	stdout = stderr = "";
+	vi.stubEnv("ORA_API_KEY", "test-key");
+	vi.stubEnv("ORA_PLATFORM_URL", base);
+	vi.stubEnv("XDG_CONFIG_HOME", mkdtempSync(join(tmpdir(), "ax-front-")));
+	vi.spyOn(console, "log").mockImplementation((text) => {
+		stdout += `${text}\n`;
+	});
+	vi.spyOn(console, "error").mockImplementation((text) => {
+		stderr += `${text}\n`;
+	});
+	vi.spyOn(process.stdout, "write").mockImplementation((chunk) => {
+		stdout += String(chunk);
+		return true;
+	});
+	respond = () => Response.json({ id: "site-1" });
+	vi.stubGlobal(
+		"fetch",
+		vi.fn(async (url: string, init?: RequestInit) => {
+			calls.push({ url, init });
+			return url === `${base}/auth/token` ? Response.json({ token: "traded-token" }) : respond(url);
+		}),
+	);
+});
+afterEach(() => {
+	process.exitCode = previousExit;
+	vi.restoreAllMocks();
+	vi.unstubAllEnvs();
+	vi.unstubAllGlobals();
+});
+
+async function run(...args: string[]) {
+	await runCommand(frontCommand(), { rawArgs: args });
+	return process.exitCode;
+}
+
+it("creates a site from a hostname via the key exchange and preserves the JSON response", async () => {
+	expect(
+		await run("sites", "create", "acme.com", "--idempotency-key", "logical-request", "--json"),
+	).toBe(0);
+	expect(calls.map((c) => c.url)).toEqual([`${base}/auth/token`, `${endpoint}/sites`]);
+	expect(calls[1].init).toMatchObject({
+		method: "POST",
+		headers: { authorization: "Bearer traded-token", "Idempotency-Key": "logical-request" },
+		body: '{"url":"acme.com"}',
+	});
+	expect(JSON.parse(stdout)).toEqual({ id: "site-1" });
+});
+
+it("connect and connection update send the same request with the selected hostname", async () => {
+	await run("connect", "acme.com", "--method", "nextjs");
+	const first = calls.at(-1);
+	await run("connection", "update", "acme.com", "--method", "nextjs", "--hostname", "acme.com");
+	expect(calls.at(-1)?.url).toBe(`${endpoint}/sites/acme.com/connection`);
+	expect(first?.init?.method).toBe("PUT");
+	expect(first?.init?.body).toBe(calls.at(-1)?.init?.body);
+	expect(JSON.parse(String(first?.init?.body))).toEqual({ method: "nextjs", hostname: "acme.com" });
+});
+
+it("sends nested settings from a file and lets explicit flags override fields", async () => {
+	const file = join(String(process.env.XDG_CONFIG_HOME), "body.json");
+	writeFileSync(
+		file,
+		JSON.stringify({ method: "nextjs", hostname: "www.acme.com", existingMiddleware: true }),
+	);
+	await run("connection", "update", "some-site", "--file", file, "--method", "express");
+	expect(JSON.parse(String(calls[1].init?.body))).toEqual({
+		method: "express",
+		hostname: "www.acme.com",
+		existingMiddleware: true,
+	});
+});
+
+it("encodes path components and repeats array query parameters", async () => {
+	await run(
+		"traffic",
+		"get",
+		"site/id",
+		"--from",
+		"a",
+		"--to",
+		"b",
+		"--page",
+		"/first?x=y",
+		"--page",
+		"/second",
+	);
+	const url = new URL(calls[1].url);
+	expect(url.pathname).toBe("/studio/v1/front/sites/site%2Fid/traffic");
+	expect(url.searchParams.getAll("page")).toEqual(["/first?x=y", "/second"]);
+});
+
+it.each([
+	["sites", "create"],
+	["sites", "create", "acme.com", "--typo"],
+	["sites", "create", "acme.com", "extra"],
+	["connection", "get", ".."],
+	["hosting", "detect"],
+	["connect", "acme.com"],
+	["connect", "acme.com", "--method", "invalid"],
+])("refuses invalid input before any API call (%s %s)", async (...args) => {
+	expect(await run(...args, "--json")).toBe(2);
+	expect(JSON.parse(stdout).error.code).toBe("INVALID_ARGUMENT");
+	expect(calls).toHaveLength(0);
+});
+
+it("names the exact required permission when no key is configured", async () => {
+	vi.stubEnv("ORA_API_KEY", "");
+	expect(await run("sites", "list", "--json")).toBe(2);
+	expect(stderr).toContain("front.sites:read");
+	expect(calls).toHaveLength(0);
+});
+
+it("retains the API problem body and does not retry a refused write", async () => {
+	const problem = {
+		status: 403,
+		code: "ROLE_REQUIRED",
+		detail: "Connecting needs an owner or admin.",
+	};
+	respond = () => Response.json(problem, { status: 403 });
+	expect(await run("connect", "acme.com", "--method", "nextjs", "--json")).toBe(2);
+	expect(JSON.parse(stdout)).toEqual(problem);
+	expect(stderr).toContain(problem.detail);
+	expect(calls).toHaveLength(2);
+});
+
+it("renews the bearer once after a 401 and retries the same logical request", async () => {
+	let attempts = 0;
+	respond = () =>
+		++attempts === 1 ? new Response(null, { status: 401 }) : Response.json({ id: "site-1" });
+	expect(await run("sites", "create", "acme.com", "--idempotency-key", "same")).toBe(0);
+	expect(calls.map((c) => c.url)).toEqual([
+		`${base}/auth/token`,
+		`${endpoint}/sites`,
+		`${base}/auth/token`,
+		`${endpoint}/sites`,
+	]);
+	expect(calls[1].init?.body).toBe(calls[3].init?.body);
+	expect(calls[1].init?.headers).toEqual(calls[3].init?.headers);
+});
+
+it("follows the advertised stream and prints complete SSE frames as JSON lines", async () => {
+	const streamUrl = "/studio/v1/front/sites/site-1/events";
+	respond = (url) =>
+		url === base + streamUrl
+			? new Response(
+					new ReadableStream({
+						start(c) {
+							for (const chunk of [
+								": ping\r\n\r\nevent: site.snapshot\r",
+								'\ndata: {"id":"site-1"}\r\n\r',
+								"\n",
+							])
+								c.enqueue(new TextEncoder().encode(chunk));
+							c.close();
+						},
+					}),
+					{ headers: { "content-type": "text/event-stream" } },
+				)
+			: Response.json({ streamUrl });
+	expect(await run("sites", "create", "acme.com", "--watch", "--json")).toBe(0);
+	expect(
+		stdout
+			.trim()
+			.split("\n")
+			.map((line) => JSON.parse(line)),
+	).toEqual([{ streamUrl }, { event: "site.snapshot", data: { id: "site-1" } }]);
+});
+
+it("refuses a stream URL outside the selected Front origin before sending the token", async () => {
+	respond = () =>
+		Response.json({ streamUrl: "https://unrelated.example/studio/v1/front/sites/site-1/events" });
+	expect(await run("sites", "create", "acme.com", "--watch")).toBe(3);
+	expect(calls).toHaveLength(2);
+	expect(calls[1].init?.redirect).toBe("error");
+});
