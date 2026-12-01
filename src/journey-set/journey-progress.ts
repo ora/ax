@@ -1,6 +1,6 @@
 import type { AxClient } from "../api/sets";
 import { runIsLive, type StandaloneEvidence, type StandaloneRun } from "../api/standalone";
-import { graphLines } from "../ui/graph";
+import { buildJourneyTree, drawJourneyTree, journeySummary } from "../ui/graph";
 import { LivePanel } from "../ui/panel";
 
 /** Report the last durable state even when the live connection ends early. */
@@ -17,8 +17,14 @@ export async function watchRun(
 			panel?.open();
 			await client.followRun(
 				run.runId,
-				({ steps, totalSteps }) =>
-					panel?.draw(graphLines(steps, run.goal, false, totalSteps), "Running"),
+				({ steps, totalSteps }) => {
+					if (!panel) return;
+					const tree = drawJourneyTree(buildJourneyTree(steps, run.goal, false));
+					panel.draw(
+						[`  ${journeySummary(steps, totalSteps)}`, "", ...tree.map((line) => `  ${line}`)],
+						"Running",
+					);
+				},
 				signal,
 			);
 		} catch (error) {

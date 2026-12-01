@@ -8,8 +8,17 @@ export interface StandaloneRequest {
 	model?: string;
 }
 export type TranscriptEntry =
-	| { role: "user" | "assistant"; text: string }
-	| { role: "tool"; name: string };
+	| { role: "user"; text: string }
+	| { role: "assistant"; text: string; kind?: "reasoning" }
+	| {
+			role: "tool";
+			name?: string;
+			callId?: string;
+			arguments?: unknown;
+			output?: string;
+			error?: string;
+			isError?: true;
+	  };
 
 export interface RunTrajectory {
 	steps: JourneyStep[];

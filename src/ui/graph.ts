@@ -16,7 +16,7 @@ import { squeeze, stdoutWidth } from "./ansi";
 export type NodeTone = "root" | "ok" | "redirect" | "error" | "active";
 
 export interface GraphNode {
-	id: number;
+	id: JourneyStep["id"];
 	kind: "intent" | "search" | "fetch";
 	icon: string;
 	label: string;
@@ -55,12 +55,12 @@ function iconFor(step: JourneyStep): string {
 	return "🌐";
 }
 
-function nodeFor(step: JourneyStep, id: number, labelCap: number): GraphNode {
+function nodeFor(step: JourneyStep, labelCap: number): GraphNode {
 	if (isSearchStep(step)) {
 		const query = step.input_display ?? String(step.input?.query ?? "search");
 		const hits = step.result_count ?? step.output_structured?.links?.length;
 		return {
-			id,
+			id: step.id,
 			kind: "search",
 			icon: "🔍",
 			label: squeeze(`"${query}"`, labelCap),
@@ -87,7 +87,7 @@ function nodeFor(step: JourneyStep, id: number, labelCap: number): GraphNode {
 	}
 
 	return {
-		id,
+		id: step.id,
 		kind: "fetch",
 		icon: iconFor(step),
 		label: squeeze(`${host ?? "?"}${path ?? ""}`, labelCap),
@@ -126,7 +126,7 @@ export function buildJourneyTree(
 		children: [],
 	};
 
-	const nodesByStep = new Map<number, GraphNode>();
+	const nodesByStep = new Map<JourneyStep["id"], GraphNode>();
 	let queuedNotes: string[] = [];
 	let recentSearch: GraphNode | undefined;
 	let recentFetch: GraphNode | undefined;
@@ -138,9 +138,9 @@ export function buildJourneyTree(
 			if (note) queuedNotes.push(squeeze(note, noteCap));
 			continue;
 		}
-		if (step.type !== "tool_call" || step.id === undefined) continue;
+		if (step.type !== "tool_call") continue;
 
-		const node = nodeFor(step, step.id, labelCap);
+		const node = nodeFor(step, labelCap);
 		node.notes = queuedNotes;
 		queuedNotes = [];
 		nodesByStep.set(step.id, node);
@@ -237,19 +237,4 @@ export function drawJourneyTree(tree: JourneyTree): string[] {
 		rows.push(...tree.looseNotes.map(noteLine));
 	}
 	return rows;
-}
-
-// The attribution tree plus its one-line tally, indented to match the report.
-// `settled` false paints the newest box as the live/active node.
-export function graphLines(
-	steps: JourneyStep[],
-	intent: string,
-	settled: boolean,
-	totalSteps = steps.length,
-): string[] {
-	return [
-		`  ${journeySummary(steps, totalSteps)}`,
-		"",
-		...drawJourneyTree(buildJourneyTree(steps, intent, settled)).map((row) => `  ${row}`),
-	];
 }

@@ -366,7 +366,7 @@ ax run "Find the API docs and how to authenticate. Fetch the actual pages to ver
 
 AX prints the run ID and draws the journey as it happens. The graph shows searches, page visits, short notes, and the links between actions. Use `ax run view <run-id>` to reopen the graph or add `--watch` to follow an active run.
 
-With `--json`, the saved document contains both the compact `trajectory` used to draw the graph and the `transcript`. The transcript starts with the submitted goal and includes recorded assistant messages and tool names. A queued run can contain just the goal and an empty graph.
+With `--json`, the saved document contains both the compact `trajectory` used to draw the graph and the `transcript`. The transcript starts with the prompt sent to the agent, including the target-site line when applicable. It includes recorded assistant messages, reasoning, tool arguments, outputs and errors. A queued run can contain just the prompt and an empty graph.
 
 | Flag | Effect |
 |---|---|

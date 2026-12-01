@@ -1,7 +1,7 @@
 import pc from "picocolors";
 import { runIsLive, type StandaloneEvidence } from "../api/standalone";
 import { plain, stdoutWidth } from "../ui/ansi";
-import { graphLines } from "../ui/graph";
+import { buildJourneyTree, drawJourneyTree, journeySummary } from "../ui/graph";
 
 const wide = () => stdoutWidth(60, 120);
 
@@ -37,7 +37,9 @@ export function printRun(evidence: StandaloneEvidence, json: boolean): void {
 	}
 	const live = runIsLive(evidence);
 	const { steps, totalSteps } = evidence.trajectory ?? { steps: [] };
-	for (const row of graphLines(steps, evidence.goal, !live, totalSteps)) console.log(row);
+	console.log(`  ${journeySummary(steps, totalSteps)}`);
+	for (const row of drawJourneyTree(buildJourneyTree(steps, evidence.goal, true)))
+		console.log(`  ${row}`);
 	if (live) console.log(`  ${evidence.state}`);
 	else for (const row of outcomeLines(evidence)) console.log(row);
 	if (evidence.reportUrl) console.log(`  Report: ${plain(evidence.reportUrl)}`);

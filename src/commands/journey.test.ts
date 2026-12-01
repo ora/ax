@@ -32,7 +32,7 @@ const evidence = {
 				type: "tool_call",
 				id: 3,
 				tool: "WebFetch",
-				input_display: "https://example.com/docs",
+				input_display: "https://Example.com/docs?q=a%20b#start",
 				status: 200,
 				attribution: { referrer: { step_id: 2 } },
 			},
@@ -40,7 +40,12 @@ const evidence = {
 	},
 	transcript: [
 		{ role: "user", text: goal },
-		{ role: "tool", name: "WebFetch" },
+		{
+			role: "tool",
+			name: "WebFetch",
+			arguments: { url: "https://Example.com/docs?q=a%20b#start" },
+			output: "Documentation",
+		},
 		{ role: "assistant", text: "See the docs." },
 	],
 };
@@ -68,7 +73,7 @@ function server(refusal?: { status: number; body: { code: string; message: strin
 					return Response.json({ code: "SET_NOT_FOUND" }, { status: 404 });
 				case "/ax/v1/runs/run-one/stream":
 					return new Response(
-						`event: trajectory\ndata: ${JSON.stringify({ ...evidence.trajectory, transcript: evidence.transcript })}\n\n`,
+						`event: trajectory\ndata: ${JSON.stringify(evidence.trajectory)}\n\n`,
 					);
 				case "/ax/v1/runs/run-one":
 					return Response.json(evidence);
@@ -129,9 +134,28 @@ describe("a standalone evaluation on Ora's front", () => {
 		expect(lines).toContain("5 steps");
 		expect(lines).toContain("Check the docs.");
 		expect(lines).toContain("3 results");
-		expect(lines).toContain("example.com/docs");
+		expect(lines).toContain("Example.com/docs?q=a%20b#start");
 		expect(lines).toContain("╰──");
 		expect(lines).toContain(reportUrl);
+	});
+
+	it("draws a saved snapshot with the original spacing and settled boxes even while a run is active", async () => {
+		const { human } = server();
+		vi.mocked(fetch).mockImplementation(async (url) =>
+			String(url).endsWith("/auth/token")
+				? Response.json({ token: "bearer-for-ax" })
+				: Response.json({ ...evidence, state: "in_progress" }),
+		);
+		await viewRun("run-one", false);
+		const lines = human.mock.calls.map(([line]) => stripVTControlCharacters(String(line)));
+		const tally = lines.findIndex((line) => line.includes("5 steps"));
+		expect(tally).toBeGreaterThanOrEqual(0);
+		expect(lines[tally + 1]).toMatch(/╭/);
+		expect(lines.join("\n")).toContain("Example.com/docs?q=a%20b#start");
+		expect(lines.find((line) => line.includes("Example.com/docs?q=a%20b#start"))).toContain(
+			"✓ 200",
+		);
+		expect(lines).toContain("  in_progress");
 	});
 
 	it("opens an existing regular run by ID without launching a new one", async () => {
