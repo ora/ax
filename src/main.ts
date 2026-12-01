@@ -297,7 +297,7 @@ const login = defineCommand({
 	meta: {
 		name: "login",
 		description:
-			"Sign in to Ora's front through your browser, for a journey with a goal, a set of journeys and audit --tunnel ora (exit codes: 0 signed in, 2 address refused, 3 sign-in failed)",
+			"Sign in through your browser for Agent Front sites, website connections, runs, sets and audit --tunnel ora (exit codes: 0 signed in, 2 address refused, 3 sign-in failed)",
 	},
 	args: {
 		"no-browser": {
@@ -470,11 +470,11 @@ function helpScreen(): string {
 		`    run set create ${d("<goal>... --levels")} ${d("A set of journeys: goals × agents × levels of help, run, graded and counted by ora (needs ax login)")}`,
 		`    run view ${d("<run-id>")}  ${d("Open a standalone run")}`,
 		`    run set list${d("|")}view${d("|")}cancel ${d("Your organization's sets: list them, follow one live (--watch), stop one")}`,
-		`    front                ${d("Create sites, configure website connections, and manage Agent Front (ORA_API_KEY)")}`,
+		`    front                ${d("Manage Agent Front sites and website connections (ax login or ORA_API_KEY)")}`,
 		`    skill ${d("[name]")}        ${d("List, print, or install ora's agent skills")}`,
 		`    generate-files ${d("<domain>")} ${d("Draft a domain's agent files: ARD catalog, poppy.json, llms.txt, robots.txt edit, …")}`,
 		`    learn                ${d("Print the ax workflow from ora's skill")}`,
-		`    login                ${d("Sign in to Ora's front through your browser (for a goal, a set, and --tunnel ora)")}`,
+		`    login                ${d("Sign in through your browser for Front sites, runs, sets and --tunnel ora")}`,
 		`    whoami               ${d("Show the account ax uses on Ora's front")}`,
 		`    logout               ${d("End that sign-in")}`,
 		"",
@@ -482,7 +482,7 @@ function helpScreen(): string {
 		`    ${oraSite()}`,
 		`      ${d("audit, webmcp-audit, journey, generate-files, skill, learn")}`,
 		`    ${oraPlatform()}`,
-		`      ${d("run, audit --tunnel ora, login, whoami, logout")}`,
+		`      ${d("front, run, audit --tunnel ora, login, whoami, logout")}`,
 		"",
 		`  ${d("Examples:")}`,
 		`    ${g} ${NAME} audit https://docs.example.com`,

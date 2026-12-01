@@ -3,6 +3,7 @@ import { createInterface } from "node:readline/promises";
 import { type CommandDef, defineCommand, showUsage } from "citty";
 import { PlatformApiError } from "../api/platform-error";
 import { platformBase } from "../api/platform-origins";
+import { FRONT_SITES_FEATURE } from "../auth/platform-features";
 import { platformCredentials } from "../auth/resolve-credential";
 import { credentialFailure } from "../commands/credential-failure";
 import { EXIT } from "../commands/exit-codes";
@@ -71,7 +72,10 @@ async function execute(op: FrontOperation, raw: string[], connect: boolean) {
 
 	try {
 		const base = platformBase();
-		const credential = platformCredentials().chain.find(base);
+		const { chain } = platformCredentials();
+		const credential = FRONT_SITES_FEATURE.scopes.includes(op.scope)
+			? chain.resolve(base, { scopes: [op.scope] })
+			: chain.find(base);
 		if (!credential) {
 			reportError(
 				{
@@ -83,7 +87,7 @@ async function execute(op: FrontOperation, raw: string[], connect: boolean) {
 			);
 			return EXIT.USAGE;
 		}
-		const send = frontClient(base, credential);
+		const send = frontClient(base, credential, op.scope);
 		const response = await send(parsed.request, op.stream);
 		if (op.stream) await writeStream(response, json);
 		else {
@@ -114,14 +118,10 @@ async function execute(op: FrontOperation, raw: string[], connect: boolean) {
 		const payload = served as { code?: string } | undefined;
 		const failure = credentialFailure(error, { retry: call });
 		const message = error instanceof Error ? error.message : String(error);
-		const scopeHint =
-			payload?.code === "INSUFFICIENT_SCOPE"
-				? ` Set ORA_API_KEY to a platform key with ${op.scope}.`
-				: "";
 		reportError(
 			failure ?? {
 				code: payload?.code ?? "FRONT_API_ERROR",
-				message: message + scopeHint,
+				message,
 				next: help,
 			},
 			{ json, served },

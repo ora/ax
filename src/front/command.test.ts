@@ -3,6 +3,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runCommand } from "citty";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { fakeSignInServer, PLATFORM } from "../auth/fake-sign-in-server.test-support";
+import { SessionStore } from "../auth/session-store";
+import { journeySetList } from "../commands/journey-set";
+import { loginCommand, loginDeps } from "../commands/login";
 import { frontCommand } from "./command";
 
 const base = "http://127.0.0.1:8080";
@@ -128,11 +132,81 @@ it.each([
 	expect(calls).toHaveLength(0);
 });
 
-it("names the exact required permission when no key is configured", async () => {
+it("directs a signed-out site user to ax login and names the required scope", async () => {
 	vi.stubEnv("ORA_API_KEY", "");
 	expect(await run("sites", "list", "--json")).toBe(2);
 	expect(stderr).toContain("front.sites:read");
+	expect(JSON.parse(stdout).error.next).toBe("ax login");
 	expect(calls).toHaveLength(0);
+});
+
+it("uses one ordinary login for a Front write and run sets, then honors an API key override", async () => {
+	const server = fakeSignInServer();
+	vi.stubEnv("ORA_PLATFORM_URL", PLATFORM);
+	vi.stubEnv("ORA_API_KEY", "");
+	vi.stubGlobal("fetch", server.fetchFn);
+	expect(
+		await loginCommand({ json: false, noBrowser: true }, { ...loginDeps(), sleep: async () => {} }),
+	).toBe(0);
+	const session = new SessionStore().read();
+	expect(session?.scope.split(" ")).toEqual(
+		expect.arrayContaining(["front.sites:write", "ax.sets:read"]),
+	);
+
+	const fetchApi = vi.fn<typeof fetch>(async (url) => {
+		if (String(url).endsWith("/auth/token")) return Response.json({ token: "traded-token" });
+		return Response.json(String(url).endsWith("/sets") ? { sets: [] } : { id: "site-1" });
+	});
+	vi.stubGlobal("fetch", fetchApi);
+	expect(await run("sites", "create", "acme.com", "--json")).toBe(0);
+	expect(await journeySetList({ json: true })).toBe(0);
+	vi.stubEnv("ORA_API_KEY", "test-key");
+	expect(await run("sites", "list", "--json")).toBe(0);
+	expect(
+		fetchApi.mock.calls.map(([url, init]) => [
+			new URL(String(url)).pathname,
+			new Headers(init?.headers).get("authorization"),
+		]),
+	).toEqual([
+		["/studio/v1/front/sites", "Bearer access-1"],
+		["/ax/v1/sets", "Bearer access-1"],
+		["/auth/token", "Bearer test-key"],
+		["/studio/v1/front/sites", "Bearer traded-token"],
+	]);
+});
+
+it("keeps key-only scopes out of the sign-in instructions", async () => {
+	vi.stubEnv("ORA_API_KEY", "");
+	expect(await run("traffic", "get", "acme.com", "--from", "a", "--to", "b", "--json")).toBe(2);
+	expect(stderr).toContain("front.traffic:read");
+	expect(stderr).not.toContain("ax login");
+	expect(calls).toHaveLength(0);
+});
+
+it("tells an older sign-in to request Front access again and preserves the server's problem", async () => {
+	vi.stubEnv("ORA_API_KEY", "");
+	new SessionStore().write({
+		version: 1,
+		clientId: "ax-cli",
+		resource: base,
+		issuer: base,
+		tokenEndpoint: `${base}/oauth2/token`,
+		accessToken: "earlier-sign-in",
+		refreshToken: "refresh",
+		expiresAt: Date.now() + 900_000,
+		scope: "ax.sets:read ax.sets:write",
+	});
+	const problem = {
+		code: "INSUFFICIENT_SCOPE",
+		detail: "Missing site permission",
+		missing: ["front.sites:write"],
+	};
+	respond = () => Response.json(problem, { status: 403 });
+	expect(await run("sites", "create", "acme.com", "--json")).toBe(2);
+	expect(JSON.parse(stdout)).toEqual(problem);
+	expect(stderr).toContain("Run ax login again");
+	expect(stderr).toContain("front.sites:write");
+	expect(calls.map((c) => c.url)).toEqual([`${endpoint}/sites`]);
 });
 
 it("retains the API problem body and does not retry a refused write", async () => {

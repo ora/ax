@@ -1,4 +1,5 @@
 import { vi } from "vitest";
+import { AX_SCOPES } from "./sign-in-target";
 
 // A stand-in for ora's sign-in server and the platform's identity address, for tests: it answers
 // fetch the way the real ones do, counts what it was asked, and lets a test set each answer.
@@ -64,13 +65,14 @@ export function fakeSignInServer(overrides: Partial<FakeServerState> = {}) {
 		...overrides,
 	};
 	const forms: Array<{ url: string; form: URLSearchParams }> = [];
+	let granted = AX_SCOPES;
 	const tokens = () => {
 		state.issued += 1;
 		return {
 			access_token: `access-${state.issued}`,
 			refresh_token: `refresh-${state.issued}`,
 			expires_in: 900,
-			scope: "runs:read runs:write tunnels:write tunnels:connect",
+			scope: granted.join(" "),
 			token_type: "Bearer",
 		};
 	};
@@ -92,6 +94,8 @@ export function fakeSignInServer(overrides: Partial<FakeServerState> = {}) {
 		if (url === `${ISSUER}/oauth2/device/auth`) {
 			if (state.start === "invalid_client") return json({ error: "invalid_client" }, 401);
 			if (state.start === "down") return json({ error: "temporarily_unavailable" }, 503);
+			const requested = form.get("scope")?.split(" ") ?? [];
+			granted = AX_SCOPES.filter((scope) => requested.includes(scope));
 			return json({
 				device_code: "device-1",
 				user_code: "ABCD-EFGH",
@@ -133,7 +137,7 @@ export function fakeSignInServer(overrides: Partial<FakeServerState> = {}) {
 				organizationName: "Acme",
 				email: "member@acme.test",
 				role: "developer",
-				scopes: ["runs:read", "runs:write", "tunnels:connect", "tunnels:write"],
+				scopes: granted,
 			});
 		}
 		return json({ error: "unexpected", url }, 599);
