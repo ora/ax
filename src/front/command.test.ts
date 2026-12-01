@@ -74,6 +74,13 @@ it("connect and connection update send the same request with the selected hostna
 	expect(JSON.parse(String(first?.init?.body))).toEqual({ method: "nextjs", hostname: "acme.com" });
 });
 
+it("keeps the site ID in the install command when the connection hostname differs", async () => {
+	expect(await run("connect", "site-1", "--method", "vercel", "--hostname", "www.acme.com")).toBe(
+		0,
+	);
+	expect(stdout).toContain("ax front connection install get site-1");
+});
+
 it("sends nested settings from a file and lets explicit flags override fields", async () => {
 	const file = join(String(process.env.XDG_CONFIG_HOME), "body.json");
 	writeFileSync(

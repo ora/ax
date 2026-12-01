@@ -153,5 +153,5 @@ export function frontRequest(op: FrontOperation, raw: string[], connect: boolean
 		headers,
 		body: JSON.stringify(body),
 	};
-	return { request, watch: values.watch === true };
+	return { request, site, watch: values.watch === true };
 }

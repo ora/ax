@@ -25,11 +25,15 @@ async function connectArgs(op: FrontOperation) {
 		const host = (await prompt.question("Website hostname: ")).trim();
 		const choices = op.body?.find((field) => field.name === "method")?.choices ?? [];
 		const method = (await prompt.question(`Connection method (${choices.join(", ")}): `)).trim();
-		if (method === "managed")
-			throw new Error(
-				"Managed hosting also needs DNS settings. Use ax front connect <hostname> --file connection.json.",
-			);
-		return [host, "--method", method];
+		const args = [host, "--method", method];
+		if (method === "managed") {
+			const file = (
+				await prompt.question("Connection JSON file with managed hosting and DNS settings: ")
+			).trim();
+			if (!file || file === "-") throw new Error("Provide the path to your connection JSON file.");
+			args.push("--file", file);
+		}
+		return args;
 	} finally {
 		prompt.close();
 	}
@@ -85,19 +89,11 @@ async function execute(op: FrontOperation, raw: string[], connect: boolean) {
 		else {
 			const data = response.status === 204 ? null : await response.json();
 			console.log(JSON.stringify(data, null, json || parsed.watch ? undefined : 2));
-			if (
-				connect &&
-				!json &&
-				data &&
-				typeof data === "object" &&
-				"hostname" in data &&
-				typeof data.hostname === "string"
-			) {
-				const args =
-					"method" in data && data.method === "managed"
-						? ["connection", "get"]
-						: ["connection", "install", "get"];
-				printNext({ call: axCall(["front", ...args, data.hostname]) }, { stderr: false });
+			if (connect && !json && parsed.site) {
+				const managed =
+					data && typeof data === "object" && "method" in data && data.method === "managed";
+				const args = managed ? ["connection", "get"] : ["connection", "install", "get"];
+				printNext({ call: axCall(["front", ...args, parsed.site]) }, { stderr: false });
 			}
 			if (
 				parsed.watch &&
@@ -138,9 +134,13 @@ async function execute(op: FrontOperation, raw: string[], connect: boolean) {
 }
 
 function leaf(op: FrontOperation, name: string, connect = false) {
+	const args = argumentsFor(op);
+	if (connect)
+		args.site.description =
+			"Website hostname, or a site ID with --hostname. Omit arguments on a terminal to be prompted.";
 	return defineCommand({
 		meta: { name, description: `${op.summary}. Requires ${op.scope}.` },
-		args: argumentsFor(op),
+		args,
 		async run({ rawArgs }) {
 			process.exitCode = await execute(op, rawArgs, connect);
 		},
