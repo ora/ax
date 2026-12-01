@@ -1,3 +1,4 @@
+import { stripVTControlCharacters } from "node:util";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { journeyCommand, viewRun } from "./journey";
 
@@ -123,7 +124,7 @@ describe("a standalone evaluation on Ora's front", () => {
 			site: "linear.app",
 			agent: "codex/gpt-5.4-mini",
 		});
-		const lines = human.mock.calls.flat().join("\n");
+		const lines = stripVTControlCharacters(human.mock.calls.flat().join("\n"));
 		expect(lines).toContain(goal);
 		expect(lines).toContain("5 steps");
 		expect(lines).toContain("Check the docs.");
