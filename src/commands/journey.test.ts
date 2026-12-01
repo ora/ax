@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { journeyCommand, viewRun } from "./journey";
 
 const goal = "Find the API endpoint for creating an issue";
-const input = { intent: goal, harness: "codex", json: true };
+const input = { intent: goal, agent: "codex", json: true };
 const reportUrl = "https://app.ora.ai/review/evaluations/runs/run-one";
 const created = {
 	runId: "run-one",
@@ -22,8 +22,11 @@ const evidence = {
 	costUsd: 0,
 	numTurns: 2,
 	durationMs: 3000,
-	insight: { intent_satisfied: true, summary: "Found the endpoint." },
-	trajectory: { steps: [{ id: 0, type: "text", kind: "output", turn: 1, text: "See the docs." }] },
+	transcript: [
+		{ role: "user", text: goal },
+		{ role: "tool", name: "WebFetch" },
+		{ role: "assistant", text: "See the docs." },
+	],
 };
 
 function server(refusal?: { status: number; body: { code: string; message: string } }) {
@@ -49,7 +52,7 @@ function server(refusal?: { status: number; body: { code: string; message: strin
 					return Response.json({ code: "SET_NOT_FOUND" }, { status: 404 });
 				case "/ax/v1/runs/run-one/stream":
 					return new Response(
-						`event: trajectory\ndata: ${JSON.stringify(evidence.trajectory)}\n\n`,
+						`event: transcript\ndata: ${JSON.stringify({ transcript: evidence.transcript })}\n\n`,
 					);
 				case "/ax/v1/runs/run-one":
 					return Response.json(evidence);
@@ -90,19 +93,25 @@ describe("a standalone evaluation on Ora's front", () => {
 		expect(requests[1].body).toEqual({ goal });
 	});
 
-	it("passes the site and precise model and prints the recorded insight and report in the terminal", async () => {
+	it("passes the site and precise model and prints the recorded transcript and report in the terminal", async () => {
 		const { requests, human } = server();
 		expect(
-			await journeyCommand({ ...input, domain: "linear.app", model: "gpt-5.4-mini", json: false }),
+			await journeyCommand({
+				...input,
+				domain: "linear.app",
+				agent: "codex/gpt-5.4-mini",
+				json: false,
+			}),
 		).toBe(0);
 		expect(requests[1].body).toEqual({
 			goal,
 			site: "linear.app",
-			agent: "codex",
-			model: "gpt-5.4-mini",
+			agent: "codex/gpt-5.4-mini",
 		});
 		const lines = human.mock.calls.flat().join("\n");
-		expect(lines).toContain("Found the endpoint.");
+		expect(lines).toContain(goal);
+		expect(lines).toContain("WebFetch");
+		expect(lines).toContain("See the docs.");
 		expect(lines).toContain(reportUrl);
 	});
 

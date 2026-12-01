@@ -17,7 +17,7 @@ import {
 const text = { type: "string" } as const;
 const flag = { type: "boolean" } as const;
 const output = { json: flag };
-const agent = { domain: text, harness: text, model: text };
+const agent = { domain: text, agent: text };
 const watching = { wait: text, watch: flag };
 
 async function dispatch(args: string[], help: string, invoke: () => Promise<number>) {
@@ -123,8 +123,7 @@ async function dispatchRun(rawArgs: string[]): Promise<number> {
 					goals: positionals,
 					flags: {
 						domain: values.domain,
-						harness: values.harness,
-						model: values.model,
+						agent: values.agent,
 						agents: values.agents,
 						levels: Boolean(values.levels),
 						brand: values.brand,
@@ -187,14 +186,22 @@ async function dispatchRun(rawArgs: string[]): Promise<number> {
 	const { values, positionals } = parseArgs({
 		args: rawArgs,
 		allowPositionals: true,
-		options: { ...output, ...agent },
+		options: { ...output, ...agent, harness: text, model: text },
 	});
 	if (positionals.length !== 1 || !positionals[0].trim())
 		throw new UsageError("ax run takes one goal. Use ax run set create for a set.");
+	if (values.agent !== undefined) {
+		if (values.harness !== undefined || values.model !== undefined)
+			throw new UsageError(
+				"Pass the harness and optional model together as --agent <harness[/model]>.",
+			);
+		if (!values.agent.trim() || values.agent.includes(","))
+			throw new UsageError("--agent takes one agent as harness or harness/model.");
+	}
 	return journeyCommand({
 		intent: positionals[0],
 		domain: values.domain,
-		harness: values.harness,
+		agent: values.agent?.trim() ?? values.harness,
 		model: values.model,
 		json: Boolean(values.json),
 	});
@@ -218,15 +225,15 @@ export const journeyUsage = () =>
 
 export const runUsage = () =>
 	[
-		'ax run "<goal>" [--domain <site>] [--harness <h>] [--model <m>] [--json]',
+		'ax run "<goal>" [--domain <site>] [--agent <harness[/model]>] [--json]',
 		"ax run view <run-id> [--watch] [--wait <minutes>] [--json]",
-		'ax run set create "<goal>" ["<goal>" ...] --domain <site> [--agents <harness[/model]>,...]',
+		'ax run set create "<goal>" ["<goal>" ...] --domain <site> [--agent <harness[/model]> | --agents <list>]',
 		"           [--levels] [--brand <name>] [--docs <url>] [--exact <url>] [--repeat <n>]",
 		"           [--yes] [--watch] [--wait <minutes>] [--json]",
 		"ax run set list [--json]",
 		"ax run set view <set-id> [--watch] [--wait <minutes>] [--json]",
 		"ax run set cancel <set-id> [--json]",
 		"",
-		"Sign in to Ora's front with ax login or set ORA_API_KEY. Omit the harness to use your plan’s default agent.",
+		"Sign in to Ora's front with ax login or set ORA_API_KEY. Omit agent selection to use your plan’s default agent.",
 		"Set creation previews the run count and asks before launching. Use --yes to confirm.",
 	].join("\n");

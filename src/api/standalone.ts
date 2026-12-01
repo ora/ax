@@ -1,5 +1,3 @@
-import type { JourneyStep } from "./platform";
-
 /** A standalone evaluation on Ora's front, created using POST /ax/v1/runs. */
 export interface StandaloneRequest {
 	goal: string;
@@ -7,26 +5,9 @@ export interface StandaloneRequest {
 	agent?: string;
 	model?: string;
 }
-export interface InsightRecommendation {
-	title: string;
-	detail: string;
-	priority?: string;
-}
-
-export interface JourneyInsight {
-	summary?: string;
-	outcome?: string;
-	visibility_score?: number;
-	intent_satisfied?: boolean;
-	task_satisfied?: string;
-	key_observations?: string[];
-	friction_points?: string[];
-	recommendations?: InsightRecommendation[];
-	intent_category?: string;
-	journey_layers?: string[];
-	/** Usage of the analyzer that produced the insight — not the run itself. */
-	usage?: { input_tokens?: number; output_tokens?: number };
-}
+export type TranscriptEntry =
+	| { role: "user" | "assistant"; text: string }
+	| { role: "tool"; name: string };
 
 export interface StandaloneRun {
 	runId: string;
@@ -47,7 +28,7 @@ export interface StandaloneRun {
 	reportUrl: string | null;
 }
 
-/** Native evidence recorded for this run. The analyzer can finish after execution. */
+/** Public transcript and usage recorded for this run. */
 export interface StandaloneEvidence extends StandaloneRun {
 	outcome: string | null;
 	durationMs: number | null;
@@ -56,8 +37,7 @@ export interface StandaloneEvidence extends StandaloneRun {
 	inputTokens: number | null;
 	outputTokens: number | null;
 	costUsd: number | null;
-	trajectory: { steps: JourneyStep[] } | null;
-	insight: JourneyInsight | null;
+	transcript: TranscriptEntry[];
 }
 
 export function runIsLive(run: StandaloneRun): boolean {

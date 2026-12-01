@@ -16,7 +16,7 @@ import { DEFAULT_WAIT_MINUTES, INTERRUPTED } from "./journey-set";
 export interface JourneyCommandInput {
 	intent: string;
 	domain?: string;
-	harness?: string;
+	agent?: string;
 	model?: string;
 	json: boolean;
 }
@@ -50,7 +50,7 @@ function launchFailure(input: JourneyCommandInput, cause: unknown): CommandError
 		"run",
 		input.intent,
 		...(input.domain ? ["--domain", input.domain] : []),
-		...(input.harness ? ["--harness", input.harness] : []),
+		...(input.agent ? [input.model ? "--harness" : "--agent", input.agent] : []),
 		...(input.model ? ["--model", input.model] : []),
 		...jsonWords(input),
 	]);
@@ -81,7 +81,7 @@ export async function journeyCommand(
 		created = await client.createRun({
 			goal: input.intent,
 			...(input.domain !== undefined ? { site: input.domain } : {}),
-			...(input.harness ? { agent: input.harness } : {}),
+			...(input.agent ? { agent: input.agent } : {}),
 			...(input.model ? { model: input.model } : {}),
 		});
 		console.error(`Run ${created.runId} started.`);

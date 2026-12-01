@@ -258,7 +258,7 @@ The CLI always follows the run's stream to the end, `--no-stream` included, beca
 
 Exit codes: `0` run succeeded (any verdict) · `1` run failed · `2` usage error · `3` API unreachable / rate-limited.
 
-Use `--agent` to select a public journey agent. The `--harness` and `--model` flags belong to [`ax run`](#standalone-run). Passing either to `ax journey` exits with code `2`.
+Use `--agent` to select a public journey agent. Workspace evaluations use an agent from your plan.
 
 ## skill
 
@@ -356,7 +356,7 @@ The sign-in renews itself, and is stored in `~/.config/ax/session.json` (`$XDG_C
 ### Standalone run
 
 ```
-ax run "<goal>" [--domain d] [--harness h] [--model m] [--json]
+ax run "<goal>" [--domain d] [--agent <harness[/model]>] [--json]
 ax run view <run-id> [--watch] [--wait <minutes>] [--json]
 ```
 
@@ -364,45 +364,28 @@ ax run view <run-id> [--watch] [--wait <minutes>] [--json]
 ax run "Find the API docs and how to authenticate. Fetch the actual pages to verify." --domain stripe.com
 ```
 
-AX prints the run ID at launch and shows the agent's steps as they arrive. Use `ax run view <run-id>` for the latest result or `ax run view <run-id> --watch` to follow the same run live. When it finishes, AX prints the evidence, any available findings, and a report link if Evaluations is enabled for the workspace.
+AX prints the run ID at launch. In a terminal, it shows the transcript as the run progresses. Use `ax run view <run-id>` to read the saved result or add `--watch` to follow an active run.
 
-```
-  ▶ stripe.com  ·  claude-code
+The transcript starts with your goal. Assistant messages carry `role` and `text`. Tool entries carry `role: "tool"` and the tool's `name`. A queued run can contain just the goal.
 
-  9 steps  ·  3 reasoning  ·  1 search
-
-  ╭────────────────────────────────────────────────────────────────────────────────╮
-  │ ◆ Find the API docs and how to authenticate. Fetch the actual pages to verify. │
-  ╰─┬──────────────────────────────────────────────────────────────────────────────╯
-    │  (…) The user is asking me to find the API documentation for Stripe…
-    │  ╭──────────────────────────────────────────────╮
-    ╰──┤ 🔍 "Stripe API documentation authentication" │
-       ╰─┬────────────────────────────────────────────╯
-         │  ╭─────────────────────────────────────────╮
-         ├──┤ 🌐 docs.stripe.com/api/authentication ✓ │
-         │  ╰─────────────────────────────────────────╯
-         │  ╭───────────────────────────╮
-         ╰──┤ 🌐 docs.stripe.com/apis ✓ │
-            ╰───────────────────────────╯
+```text
+  You  Find the API docs and how to authenticate.
+  Tool  WebFetch
+  Agent  The API reference is at https://docs.stripe.com/api. Authenticate with your secret API key.
 
   ────────────────────────────────────────────────────
-  ✓ completed  9 turns · 30.8s · 119.1k tokens · $0.031
-
-  Visibility  █████████████████████░ 95/100   ✓ intent satisfied
+  ✓ completed  2 turns · 8.2s · 731 tokens
 ```
-
-Edges come from ora's own per-step attribution (link-follows nest under the page that linked them; searches hang off the intent). `(…)` markers are the agent's reasoning, placed above the action it led to.
 
 | Flag | Effect |
 |---|---|
 | `--domain <d>` | Optional target site. Claude Code and Codex receive it as a prompt hint. For `claude-consumer` and `chatgpt-consumer`, name the site in your goal to ensure the agent sees it. |
-| `--harness <h>` | An agent enabled on your plan. Omit to use the plan default. |
-| `--model <m>` | A model ID available for the selected harness. Omit to use its default model. |
-| `--json` | Full result as JSON: run metadata, usage, insight, and the raw trajectory |
+| `--agent <id>` | One agent as `harness` or `harness/model`, for example `codex/gpt-5.4-mini`. Omit to use the plan default. |
+| `--json` | The saved run document, including the transcript, execution state, usage and Studio report link when enabled. |
 
-Note: run-to-run variance is real — agents sometimes answer from search snippets without fetching, which scores differently. Run a few journeys before drawing conclusions.
+Existing standalone commands using `--harness` or `--model` still work. For a set, use `--agent` for one selection or `--agents` for a comma-separated list.
 
-For `ax run "<goal>"`, exit `0` means the run reached the `succeeded` state. A completed run can still miss the goal. For that verdict, check `insight.intent_satisfied` in the JSON result when available. The command exits `1` for other terminal states, `2` on a command error or if the run is still active when the wait ends, and `130` when interrupted.
+For `ax run "<goal>"`, exit `0` means the run reached the `succeeded` execution state. The command exits `1` for other terminal states, `2` on a command error or if the run is still active when the wait ends, and `130` when interrupted.
 
 #### Setup
 
@@ -438,7 +421,7 @@ ax run set create "Find Linear's pricing" "Find how to import issues into Linear
   --agents claude-code/claude-haiku-5-5,claude-code/claude-sonnet-5-5
 ```
 
-The preview shows **4 runs**. Haiku runs both goals and Sonnet runs both goals. For exactly two runs with a different model assigned to each goal, issue two standalone `ax run` commands with the corresponding `--harness` and `--model`.
+The preview shows **4 runs**. Haiku runs both goals and Sonnet runs both goals. For exactly two runs with a different model assigned to each goal, issue two standalone `ax run` commands with the corresponding `--agent harness/model`.
 
 #### Levels of help
 
@@ -564,7 +547,7 @@ Off a terminal (CI, a pipe, a file) `--watch` prints a line each time something 
 
 | Flag or command | Effect |
 |---|---|
-| `--agents <list>` | 1 to 4 agents, comma separated, each `harness` or `harness/model` (default: the one the preview names). `--harness` and `--model` name a single agent instead |
+| `--agents <list>` | 1 to 4 agents, comma separated, each `harness` or `harness/model` (default: the one the preview names). Use `--agent <id>` for one agent |
 | `--levels` | Run each goal at the levels of help |
 | `--brand <name>` | The brand the brand and docs levels name |
 | `--docs <url>` | Adds the *Docs linked* level |

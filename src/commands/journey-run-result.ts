@@ -1,7 +1,8 @@
 import pc from "picocolors";
-import { type JourneyInsight, runIsLive, type StandaloneEvidence } from "../api/standalone";
-import { flow, plain, stdoutWidth } from "../ui/ansi";
-import { buildJourneyTree, drawJourneyTree, journeySummary } from "../ui/graph";
+import { runIsLive, type StandaloneEvidence } from "../api/standalone";
+import { plain, stdoutWidth } from "../ui/ansi";
+
+import { transcriptLines } from "../ui/run-transcript";
 
 const wide = () => stdoutWidth(60, 120);
 
@@ -30,71 +31,15 @@ function outcomeLines(run: StandaloneEvidence): string[] {
 	];
 }
 
-function gauge(score: number, cells = 22): string {
-	const bound = Math.min(100, Math.max(0, score));
-	const lit = Math.round((bound / 100) * cells);
-	const paint = bound >= 70 ? pc.green : bound >= 50 ? pc.yellow : pc.red;
-	return paint("█".repeat(lit)) + pc.dim("░".repeat(cells - lit));
-}
-
-function priorityDot(priority?: string): string {
-	if (priority === "high") return pc.red("● high  ");
-	if (priority === "medium") return pc.yellow("● medium");
-	if (priority === "low") return pc.dim("● low   ");
-	return pc.dim("●       ");
-}
-
-function insightLines(insight: JourneyInsight): string[] {
-	const rows: string[] = [""];
-
-	if (insight.visibility_score != null) {
-		const score = insight.visibility_score;
-		const paint = score >= 70 ? pc.green : score >= 50 ? pc.yellow : pc.red;
-		const verdict =
-			insight.intent_satisfied === undefined
-				? ""
-				: insight.intent_satisfied
-					? pc.green("✓ intent satisfied")
-					: pc.yellow("✗ intent not satisfied");
-		rows.push(
-			`  ${pc.bold("Visibility")}  ${gauge(score)} ${paint(pc.bold(`${score}/100`))}   ${verdict}`,
-		);
-	}
-	if (insight.summary) {
-		rows.push("");
-		for (const line of flow(insight.summary, wide() - 4)) rows.push(`  ${pc.dim(line)}`);
-	}
-	if (insight.friction_points?.length) {
-		rows.push("", `  ${pc.bold("Friction")}`);
-		for (const point of insight.friction_points) {
-			const [first, ...rest] = flow(point, wide() - 6);
-			rows.push(`    ${pc.yellow("·")} ${first}`);
-			for (const line of rest) rows.push(`      ${line}`);
-		}
-	}
-	if (insight.recommendations?.length) {
-		rows.push("", `  ${pc.bold("Recommendations")}`);
-		for (const rec of insight.recommendations) {
-			rows.push(`    ${priorityDot(rec.priority)}  ${pc.bold(rec.title)}`);
-			for (const line of flow(rec.detail, wide() - 8)) rows.push(`      ${pc.dim(line)}`);
-		}
-	}
-	rows.push("");
-	return rows;
-}
-
 export function printRun(evidence: StandaloneEvidence, json: boolean): void {
-	const { insight } = evidence;
-	const steps = evidence.trajectory?.steps ?? [];
 	if (json) {
 		process.stdout.write(`${JSON.stringify(evidence, null, 2)}\n`);
 		return;
 	}
-	console.log(`  ${journeySummary(steps)}`);
-	for (const row of drawJourneyTree(buildJourneyTree(steps, evidence.goal, true)))
-		console.log(`  ${row}`);
+	// Older servers may only have the goal. The JSON mode above always returns the served document.
+	for (const row of transcriptLines(evidence.transcript ?? [{ role: "user", text: evidence.goal }]))
+		console.log(row);
 	if (runIsLive(evidence)) console.log(`  ${evidence.state}`);
 	else for (const row of outcomeLines(evidence)) console.log(row);
-	if (insight) for (const row of insightLines(insight)) console.log(row);
 	if (evidence.reportUrl) console.log(`  Report: ${plain(evidence.reportUrl)}`);
 }

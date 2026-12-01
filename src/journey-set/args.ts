@@ -8,8 +8,7 @@ import type { SetRequest } from "../api/sets";
 export interface SetFlags {
 	domain?: string;
 	agents?: string;
-	harness?: string;
-	model?: string;
+	agent?: string;
 	levels: boolean;
 	brand?: string;
 	docs?: string;
@@ -29,24 +28,17 @@ export function setRequestOf(goals: readonly string[], flags: SetFlags): SetRequ
 	if (!site) return { problem: "A set of journeys needs --domain: the site the agents work on" };
 	if (goals.length === 0)
 		return { problem: "A set of journeys needs at least one goal, in quotes" };
-	if (flags.agents !== undefined && (flags.harness !== undefined || flags.model !== undefined)) {
-		return {
-			problem:
-				"--agents lists the set's agents; --harness and --model name one agent. Use one or the other",
-		};
-	}
-	let agents: string[] | undefined;
-	if (flags.agents !== undefined) {
-		agents = flags.agents
-			.split(",")
-			.map((name) => name.trim())
-			.filter((name) => name.length > 0);
-		if (agents.length === 0)
-			return { problem: "--agents takes agents as harness or harness/model, comma separated" };
-	} else if (flags.harness !== undefined || flags.model !== undefined) {
-		const harness = flags.harness?.trim() || "claude-code";
-		agents = [flags.model?.trim() ? `${harness}/${flags.model.trim()}` : harness];
-	}
+	if (flags.agent !== undefined && flags.agents !== undefined)
+		return { problem: "Choose one of --agent and --agents." };
+	if (flags.agent !== undefined && (!flags.agent.trim() || flags.agent.includes(",")))
+		return { problem: "--agent takes one agent as harness or harness/model." };
+	const selection = flags.agent ?? flags.agents;
+	const agents = selection
+		?.split(",")
+		.map((name) => name.trim())
+		.filter(Boolean);
+	if (agents?.length === 0)
+		return { problem: "--agents takes agents as harness or harness/model, comma separated" };
 	let repeat: number | undefined;
 	if (flags.repeat !== undefined) {
 		repeat = wholeNumber(flags.repeat);

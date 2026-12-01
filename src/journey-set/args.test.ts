@@ -38,16 +38,12 @@ describe("setRequestOf", () => {
 		});
 	});
 
-	it("--harness and --model name the set's one agent", () => {
-		expect(setRequestOf(["a"], flags({ harness: "codex", model: "gpt-5.4-mini" }))).toMatchObject({
-			request: { agents: ["codex/gpt-5.4-mini"] },
-		});
-		expect(setRequestOf(["a"], flags({ harness: "codex" }))).toMatchObject({
-			request: { agents: ["codex"] },
-		});
-		expect(setRequestOf(["a"], flags({ model: "claude-sonnet-5" }))).toMatchObject({
-			request: { agents: ["claude-code/claude-sonnet-5"] },
-		});
+	it("sends the same one-agent selection for either spelling", () => {
+		for (const agent of ["codex", "codex/provider/model"]) {
+			expect(setRequestOf(["a"], flags({ agent }))).toEqual(
+				setRequestOf(["a"], flags({ agents: agent })),
+			);
+		}
 	});
 
 	it("refuses what cannot be a request: no site, no goal, both ways of naming agents, a repeat that is no number", () => {
@@ -57,7 +53,7 @@ describe("setRequestOf", () => {
 		expect(setRequestOf([], flags())).toMatchObject({
 			problem: expect.stringContaining("at least one goal"),
 		});
-		expect(setRequestOf(["a"], flags({ agents: "codex", harness: "codex" }))).toMatchObject({
+		expect(setRequestOf(["a"], flags({ agents: "codex", agent: "codex" }))).toMatchObject({
 			problem: expect.stringContaining("--agents"),
 		});
 		expect(setRequestOf(["a"], flags({ agents: " , " }))).toMatchObject({
