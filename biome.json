@@ -36,6 +36,7 @@
 			"!**/coverage",
 			"!**/.context",
 			"!src/contract/types.gen.ts",
+			"!src/contract/front.gen.json",
 			"!src/webmcp/vendor",
 			"!src/tunnel/vendor"
 		]
