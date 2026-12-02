@@ -15,7 +15,13 @@ export const SETS_FEATURE: PlatformFeature = { scopes: ["ax.sets:read", "ax.sets
 
 /** Create and read Front sites, configure their website connections and verify installation. */
 export const FRONT_SITES_FEATURE: PlatformFeature = {
-	scopes: ["front.sites:read", "front.sites:write", "front.connect:read", "front.connect:write"],
+	scopes: [
+		"front.sites:read",
+		"front.sites:write",
+		"front.connect:read",
+		"front.connect:write",
+		"front.transmitters:mint",
+	],
 };
 
 /** Every feature ax has on Ora's front. */

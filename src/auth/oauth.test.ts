@@ -70,6 +70,7 @@ describe("where ax signs in", () => {
 			"front.sites:write",
 			"front.connect:read",
 			"front.connect:write",
+			"front.transmitters:mint",
 		]);
 	});
 

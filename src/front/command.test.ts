@@ -140,7 +140,7 @@ it("directs a signed-out site user to ax login and names the required scope", as
 	expect(calls).toHaveLength(0);
 });
 
-it("uses one ordinary login for a Front write and run sets, then honors an API key override", async () => {
+it("uses one ordinary login for site creation, transmitter minting and run sets, then honors an API key override", async () => {
 	const server = fakeSignInServer();
 	vi.stubEnv("ORA_PLATFORM_URL", PLATFORM);
 	vi.stubEnv("ORA_API_KEY", "");
@@ -150,8 +150,10 @@ it("uses one ordinary login for a Front write and run sets, then honors an API k
 	).toBe(0);
 	const session = new SessionStore().read();
 	expect(session?.scope.split(" ")).toEqual(
-		expect.arrayContaining(["front.sites:write", "ax.sets:read"]),
+		expect.arrayContaining(["front.sites:write", "front.transmitters:mint", "ax.sets:read"]),
 	);
+
+	expect(session?.scope.split(" ")).not.toContain("front.secrets:reveal");
 
 	const fetchApi = vi.fn<typeof fetch>(async (url) => {
 		if (String(url).endsWith("/auth/token")) return Response.json({ token: "traded-token" });
@@ -159,6 +161,7 @@ it("uses one ordinary login for a Front write and run sets, then honors an API k
 	});
 	vi.stubGlobal("fetch", fetchApi);
 	expect(await run("sites", "create", "acme.com", "--json")).toBe(0);
+	expect(await run("connection", "credentials", "create", "acme.com", "--json")).toBe(0);
 	expect(await journeySetList({ json: true })).toBe(0);
 	vi.stubEnv("ORA_API_KEY", "test-key");
 	expect(await run("sites", "list", "--json")).toBe(0);
@@ -169,6 +172,7 @@ it("uses one ordinary login for a Front write and run sets, then honors an API k
 		]),
 	).toEqual([
 		["/studio/v1/front/sites", "Bearer access-1"],
+		["/studio/v1/front/sites/acme.com/connection/credentials", "Bearer access-1"],
 		["/ax/v1/sets", "Bearer access-1"],
 		["/auth/token", "Bearer test-key"],
 		["/studio/v1/front/sites", "Bearer traded-token"],

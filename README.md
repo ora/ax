@@ -51,10 +51,16 @@ npx ax front sites list
 npx ax front hosting detect --url acme.com
 npx ax front connect acme.com --method nextjs
 npx ax front connection install get acme.com
+npx ax front connection credentials create acme.com
 # After deploying the transmitter, verify that traffic reaches Front.
 npx ax front connection checks create acme.com
 npx ax front sites get acme.com --json
 ```
+
+For a transmitter connection, an organization owner or admin can approve `front.transmitters:mint`
+during `ax login` and run `front connection credentials create` with that sign-in.
+Store the returned `secret` as `ORA_INGEST_KEY` in the transmitter’s server-side
+secret store. Ora returns it only once. Managed CDN connections skip this step.
 
 `front connect` saves the connection method for an existing site. On a terminal,
 running `ax front connect acme.com` prompts for the method. Omit the hostname
@@ -381,7 +387,7 @@ ax whoami     # show the account ax uses on Ora's front
 ax logout     # end the sign-in, on ora and on this machine
 ```
 
-`ax login` prints a link and a short code, opens the link in your browser, and waits while you sign in and approve. If ora's sign-in server stops answering for a moment while you do, ax waits a little longer and tries again. Pass `--no-browser` to only print the link, for example over SSH. Approve only a sign-in you started yourself. The approval covers `ax.sets:read` and `ax.sets:write` for runs and sets, `tunnels:write` and `tunnels:connect` for audit tunnels, and `front.sites:read`, `front.sites:write`, `front.connect:read` and `front.connect:write` for Agent Front sites and website connections. ora never grants more than your role allows. A viewer, for example, can hand over read access only.
+`ax login` prints a link and a short code, opens the link in your browser, and waits while you sign in and approve. If ora's sign-in server stops answering for a moment while you do, ax waits a little longer and tries again. Pass `--no-browser` to only print the link, for example over SSH. Approve only a sign-in you started yourself. The approval covers `ax.sets:read` and `ax.sets:write` for runs and sets, `tunnels:write` and `tunnels:connect` for audit tunnels, and `front.sites:read`, `front.sites:write`, `front.connect:read` and `front.connect:write` for Agent Front sites and website connections. You can also approve `front.transmitters:mint` to create a transmitter credential. Webhook signing keys require a separate permission outside `ax login`. ora never grants more than your role allows. A viewer, for example, can hand over read access only.
 
 The sign-in renews itself, and is stored in `~/.config/ax/session.json` (`$XDG_CONFIG_HOME/ax` when set, `%APPDATA%\ax` on Windows), readable by your account only. It lasts until you run `ax logout` or disconnect **ax** in ora under Settings › Connected apps. `ax logout` removes the file first and then ends the sign-in on ora, so nothing is left on disk even when ora can't be reached; it also removes a file this version of ax can't read. After that, ora refuses the next command, and a tunnel the sign-in opened closes within about half a minute. A sign-in is tied to its API address. If `ORA_PLATFORM_URL` points elsewhere, ax keeps the saved credential on this machine.
 

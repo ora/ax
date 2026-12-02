@@ -494,7 +494,7 @@
     "method": "POST",
     "path": "/studio/v1/front/sites/{site}/connection/credentials",
     "summary": "Mint a transmitter credential for the site",
-    "scope": "front.secrets:reveal",
+    "scope": "front.transmitters:mint",
     "params": [
       {
         "name": "site",
