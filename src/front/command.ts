@@ -3,7 +3,7 @@ import { createInterface } from "node:readline/promises";
 import { type CommandDef, defineCommand, showUsage } from "citty";
 import { PlatformApiError } from "../api/platform-error";
 import { platformBase } from "../api/platform-origins";
-import { FRONT_SITES_FEATURE } from "../auth/platform-features";
+import { FRONT_FEATURE } from "../auth/platform-features";
 import { platformCredentials } from "../auth/resolve-credential";
 import { credentialFailure } from "../commands/credential-failure";
 import { EXIT } from "../commands/exit-codes";
@@ -75,7 +75,7 @@ async function execute(op: FrontOperation, raw: string[], connect: boolean) {
 	try {
 		const base = platformBase();
 		const { chain } = platformCredentials();
-		const credential = FRONT_SITES_FEATURE.scopes.includes(op.scope)
+		const credential = FRONT_FEATURE.scopes.includes(op.scope)
 			? chain.resolve(base, { scopes: [op.scope] })
 			: chain.find(base);
 		if (!credential) {
@@ -165,7 +165,7 @@ function group(name: string, description: string): Group {
 }
 
 export function frontCommand() {
-	const root = group("front", "Manage Agent Front sites and website connections");
+	const root = group("front", "Manage Agent Front sites");
 	for (const op of frontOperations) {
 		const segments = op.id.split(".").slice(1).map(flagName);
 		const name = segments.pop();

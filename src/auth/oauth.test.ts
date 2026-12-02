@@ -70,6 +70,15 @@ describe("where ax signs in", () => {
 			"front.sites:write",
 			"front.connect:read",
 			"front.connect:write",
+			"front.traffic:read",
+			"front.pages:read",
+			"front.pages:write",
+			"front.access:read",
+			"front.access:write",
+			"front.requests:read",
+			"front.requests:write",
+			"front.actions:read",
+			"front.actions:write",
 			"front.transmitters:mint",
 		]);
 	});

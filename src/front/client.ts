@@ -2,7 +2,7 @@ import { NetworkFailureError } from "../api/network-failure";
 import { decodeEventBlock } from "../api/platform";
 import { jsonOrNull, PlatformApiError } from "../api/platform-error";
 import type { PlatformCredential } from "../auth/credential";
-import { FRONT_SITES_FEATURE } from "../auth/platform-features";
+import { FRONT_FEATURE } from "../auth/platform-features";
 import type { FrontRequest } from "./operation";
 
 const DEADLINE_MS = 60_000;
@@ -66,8 +66,8 @@ export function frontClient(
 				const required = missing.length ? missing : [scope];
 				const scopes = required.join(" + ");
 				const hint =
-					FRONT_SITES_FEATURE.scopes.includes(scope) &&
-					required.every((s) => FRONT_SITES_FEATURE.scopes.includes(s))
+					FRONT_FEATURE.scopes.includes(scope) &&
+					required.every((s) => FRONT_FEATURE.scopes.includes(s))
 						? credential.refusal.forbidden(scopes)
 						: `Set ORA_API_KEY to a platform key with ${scopes}.`;
 				message += ` ${hint}`;

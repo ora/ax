@@ -132,15 +132,15 @@ it.each([
 	expect(calls).toHaveLength(0);
 });
 
-it("directs a signed-out site user to ax login and names the required scope", async () => {
+it("directs a signed-out traffic user to ax login and names the required scope", async () => {
 	vi.stubEnv("ORA_API_KEY", "");
-	expect(await run("sites", "list", "--json")).toBe(2);
-	expect(stderr).toContain("front.sites:read");
+	expect(await run("traffic", "get", "acme.com", "--from", "a", "--to", "b", "--json")).toBe(2);
+	expect(stderr).toContain("front.traffic:read");
 	expect(JSON.parse(stdout).error.next).toBe("ax login");
 	expect(calls).toHaveLength(0);
 });
 
-it("uses one ordinary login for site creation, transmitter minting and run sets, then honors an API key override", async () => {
+it("uses one ordinary login for site creation, request management, transmitter minting and run sets, then honors an API key override", async () => {
 	const server = fakeSignInServer();
 	vi.stubEnv("ORA_PLATFORM_URL", PLATFORM);
 	vi.stubEnv("ORA_API_KEY", "");
@@ -150,7 +150,12 @@ it("uses one ordinary login for site creation, transmitter minting and run sets,
 	).toBe(0);
 	const session = new SessionStore().read();
 	expect(session?.scope.split(" ")).toEqual(
-		expect.arrayContaining(["front.sites:write", "front.transmitters:mint", "ax.sets:read"]),
+		expect.arrayContaining([
+			"front.sites:write",
+			"front.requests:write",
+			"front.transmitters:mint",
+			"ax.sets:read",
+		]),
 	);
 
 	expect(session?.scope.split(" ")).not.toContain("front.secrets:reveal");
@@ -162,6 +167,9 @@ it("uses one ordinary login for site creation, transmitter minting and run sets,
 	vi.stubGlobal("fetch", fetchApi);
 	expect(await run("sites", "create", "acme.com", "--json")).toBe(0);
 	expect(await run("connection", "credentials", "create", "acme.com", "--json")).toBe(0);
+	expect(await run("requests", "update", "acme.com", "r1", "--status", "handled", "--json")).toBe(
+		0,
+	);
 	expect(await journeySetList({ json: true })).toBe(0);
 	vi.stubEnv("ORA_API_KEY", "test-key");
 	expect(await run("sites", "list", "--json")).toBe(0);
@@ -173,16 +181,17 @@ it("uses one ordinary login for site creation, transmitter minting and run sets,
 	).toEqual([
 		["/studio/v1/front/sites", "Bearer access-1"],
 		["/studio/v1/front/sites/acme.com/connection/credentials", "Bearer access-1"],
+		["/studio/v1/front/sites/acme.com/requests/r1", "Bearer access-1"],
 		["/ax/v1/sets", "Bearer access-1"],
 		["/auth/token", "Bearer test-key"],
 		["/studio/v1/front/sites", "Bearer traded-token"],
 	]);
 });
 
-it("keeps key-only scopes out of the sign-in instructions", async () => {
+it("requires a separately scoped key for webhook signing secrets", async () => {
 	vi.stubEnv("ORA_API_KEY", "");
-	expect(await run("traffic", "get", "acme.com", "--from", "a", "--to", "b", "--json")).toBe(2);
-	expect(stderr).toContain("front.traffic:read");
+	expect(await run("webhook-signing-key", "reveal", "acme.com", "--json")).toBe(2);
+	expect(stderr).toContain("front.secrets:reveal");
 	expect(stderr).not.toContain("ax login");
 	expect(calls).toHaveLength(0);
 });

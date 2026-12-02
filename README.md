@@ -36,10 +36,11 @@ Commands:
 
 ## Manage an Agent Front site
 
-Sign in once with `ax login` to use sites, website connections and evaluations.
-If you signed in with an older version of ax, run `ax login` again to approve
-the new Front permissions. For CI or a Front command that needs another scope,
-set `ORA_API_KEY` to a platform key with the scope shown by its `--help`.
+Sign in once with `ax login` to manage Front sites and run evaluations. You can
+read traffic and manage website connections, pages, agent access, requests, and
+actions. Choose which permissions to grant on the approval screen. If you signed
+in with an older version of ax, run `ax login` again to approve the new scopes.
+For CI, set `ORA_API_KEY` to a platform key with the scope shown by each command’s `--help`.
 Creating a site requires `front.sites:write`
 and a work email on the site's domain. Saving the website connection requires
 `front.connect:write` and an organization owner or admin.
@@ -387,7 +388,7 @@ ax whoami     # show the account ax uses on Ora's front
 ax logout     # end the sign-in, on ora and on this machine
 ```
 
-`ax login` prints a link and a short code, opens the link in your browser, and waits while you sign in and approve. If ora's sign-in server stops answering for a moment while you do, ax waits a little longer and tries again. Pass `--no-browser` to only print the link, for example over SSH. Approve only a sign-in you started yourself. The approval covers `ax.sets:read` and `ax.sets:write` for runs and sets, `tunnels:write` and `tunnels:connect` for audit tunnels, and `front.sites:read`, `front.sites:write`, `front.connect:read` and `front.connect:write` for Agent Front sites and website connections. You can also approve `front.transmitters:mint` to create a transmitter credential. Webhook signing keys require a separate permission outside `ax login`. ora never grants more than your role allows. A viewer, for example, can hand over read access only.
+`ax login` prints a link and a short code, opens the link in your browser, and waits while you sign in and approve. If ora's sign-in server stops answering for a moment while you do, ax waits a little longer and tries again. Pass `--no-browser` to only print the link, for example over SSH. Approve only a sign-in you started yourself. The approval covers `ax.sets:read` and `ax.sets:write` for runs and sets, `tunnels:write` and `tunnels:connect` for audit tunnels, and read/write access to Front sites, website connections, pages, agent access, requests, and actions, plus read access to agent traffic. You can also approve `front.transmitters:mint` to create a transmitter credential. Webhook signing keys require a separate permission outside `ax login`. ora never grants more than your role allows. A viewer, for example, can hand over read access only.
 
 The sign-in renews itself, and is stored in `~/.config/ax/session.json` (`$XDG_CONFIG_HOME/ax` when set, `%APPDATA%\ax` on Windows), readable by your account only. It lasts until you run `ax logout` or disconnect **ax** in ora under Settings › Connected apps. `ax logout` removes the file first and then ends the sign-in on ora, so nothing is left on disk even when ora can't be reached; it also removes a file this version of ax can't read. After that, ora refuses the next command, and a tunnel the sign-in opened closes within about half a minute. A sign-in is tied to its API address. If `ORA_PLATFORM_URL` points elsewhere, ax keeps the saved credential on this machine.
 
