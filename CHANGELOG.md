@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.17.0](https://github.com/ora/ax/compare/v0.16.0...v0.17.0) (2026-12-02)
+
+
+### Features
+
+* **run:** keep the terminal journey and unify agent selection ([#121](https://github.com/ora/ax/issues/121)) ([9f20c4c](https://github.com/ora/ax/commit/9f20c4c2bd950c97f7e35c3983915a6378aea713))
+
 ## [0.16.0](https://github.com/ora/ax/compare/v0.15.0...v0.16.0) (2026-11-30)
 
 
