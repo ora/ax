@@ -7,25 +7,23 @@ export interface StandaloneRequest {
 	agent?: string;
 	model?: string;
 }
-export interface InsightRecommendation {
-	title: string;
-	detail: string;
-	priority?: string;
-}
+export type TranscriptEntry =
+	| { role: "user"; text: string }
+	| { role: "assistant"; text: string; kind?: "reasoning" }
+	| {
+			role: "tool";
+			name?: string;
+			callId?: string;
+			arguments?: unknown;
+			output?: string;
+			error?: string;
+			isError?: true;
+	  };
 
-export interface JourneyInsight {
-	summary?: string;
-	outcome?: string;
-	visibility_score?: number;
-	intent_satisfied?: boolean;
-	task_satisfied?: string;
-	key_observations?: string[];
-	friction_points?: string[];
-	recommendations?: InsightRecommendation[];
-	intent_category?: string;
-	journey_layers?: string[];
-	/** Usage of the analyzer that produced the insight — not the run itself. */
-	usage?: { input_tokens?: number; output_tokens?: number };
+export interface RunTrajectory {
+	steps: JourneyStep[];
+	/** Older APIs include all steps in the array; compact graphs separate the original count. */
+	totalSteps?: number;
 }
 
 export interface StandaloneRun {
@@ -47,7 +45,7 @@ export interface StandaloneRun {
 	reportUrl: string | null;
 }
 
-/** Native evidence recorded for this run. The analyzer can finish after execution. */
+/** Public transcript and usage recorded for this run. */
 export interface StandaloneEvidence extends StandaloneRun {
 	outcome: string | null;
 	durationMs: number | null;
@@ -56,8 +54,8 @@ export interface StandaloneEvidence extends StandaloneRun {
 	inputTokens: number | null;
 	outputTokens: number | null;
 	costUsd: number | null;
-	trajectory: { steps: JourneyStep[] } | null;
-	insight: JourneyInsight | null;
+	trajectory: RunTrajectory | null;
+	transcript?: TranscriptEntry[];
 }
 
 export function runIsLive(run: StandaloneRun): boolean {

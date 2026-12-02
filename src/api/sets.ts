@@ -1,8 +1,13 @@
 import type { PlatformCredential } from "../auth/credential";
 import { cliFetch, type UsageOperation } from "../cli-usage";
-import { decodeEventBlock, type JourneyStep } from "./platform";
+import { decodeEventBlock } from "./platform";
 import { jsonOrNull, PlatformApiError } from "./platform-error";
-import type { StandaloneEvidence, StandaloneRequest, StandaloneRun } from "./standalone";
+import type {
+	RunTrajectory,
+	StandaloneEvidence,
+	StandaloneRequest,
+	StandaloneRun,
+} from "./standalone";
 
 // Client for ora's sets API (`/ax/v1`): the backend of a set of journeys. The platform plans,
 // runs, grades and counts a set; this client asks and hands the answer over. It holds no state
@@ -204,7 +209,7 @@ export interface AxClient extends SetsClient {
 	getRun(runId: string): Promise<StandaloneEvidence>;
 	followRun(
 		runId: string,
-		onSnapshot: (steps: JourneyStep[]) => void,
+		onSnapshot: (trajectory: RunTrajectory) => void,
 		signal: AbortSignal,
 	): Promise<void>;
 }
@@ -321,7 +326,13 @@ export function createSetsClient(options: SetsClientOptions): AxClient {
 						"steps" in data &&
 						Array.isArray(data.steps)
 					)
-						onSnapshot(data.steps);
+						onSnapshot({
+							steps: data.steps,
+							totalSteps:
+								"totalSteps" in data && typeof data.totalSteps === "number"
+									? data.totalSteps
+									: undefined,
+						});
 				},
 				signal,
 			),

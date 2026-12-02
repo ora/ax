@@ -1,8 +1,9 @@
+import { stripVTControlCharacters } from "node:util";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { journeyCommand, viewRun } from "./journey";
 
 const goal = "Find the API endpoint for creating an issue";
-const input = { intent: goal, harness: "codex", json: true };
+const input = { intent: goal, agent: "codex", json: true };
 const reportUrl = "https://app.ora.ai/review/evaluations/runs/run-one";
 const created = {
 	runId: "run-one",
@@ -22,8 +23,31 @@ const evidence = {
 	costUsd: 0,
 	numTurns: 2,
 	durationMs: 3000,
-	insight: { intent_satisfied: true, summary: "Found the endpoint." },
-	trajectory: { steps: [{ id: 0, type: "text", kind: "output", turn: 1, text: "See the docs." }] },
+	trajectory: {
+		totalSteps: 5,
+		steps: [
+			{ type: "text", kind: "reasoning", text: "Check the docs." },
+			{ type: "tool_call", id: 2, tool: "WebSearch", input_display: "API docs", result_count: 3 },
+			{
+				type: "tool_call",
+				id: 3,
+				tool: "WebFetch",
+				input_display: "https://Example.com/docs?q=a%20b#start",
+				status: 200,
+				attribution: { referrer: { step_id: 2 } },
+			},
+		],
+	},
+	transcript: [
+		{ role: "user", text: goal },
+		{
+			role: "tool",
+			name: "WebFetch",
+			arguments: { url: "https://Example.com/docs?q=a%20b#start" },
+			output: "Documentation",
+		},
+		{ role: "assistant", text: "See the docs." },
+	],
 };
 
 function server(refusal?: { status: number; body: { code: string; message: string } }) {
@@ -90,20 +114,48 @@ describe("a standalone evaluation on Ora's front", () => {
 		expect(requests[1].body).toEqual({ goal });
 	});
 
-	it("passes the site and precise model and prints the recorded insight and report in the terminal", async () => {
+	it("passes the site and precise model and draws the recorded journey and prints the report in the terminal", async () => {
 		const { requests, human } = server();
 		expect(
-			await journeyCommand({ ...input, domain: "linear.app", model: "gpt-5.4-mini", json: false }),
+			await journeyCommand({
+				...input,
+				domain: "linear.app",
+				agent: "codex/gpt-5.4-mini",
+				json: false,
+			}),
 		).toBe(0);
 		expect(requests[1].body).toEqual({
 			goal,
 			site: "linear.app",
-			agent: "codex",
-			model: "gpt-5.4-mini",
+			agent: "codex/gpt-5.4-mini",
 		});
-		const lines = human.mock.calls.flat().join("\n");
-		expect(lines).toContain("Found the endpoint.");
+		const lines = stripVTControlCharacters(human.mock.calls.flat().join("\n"));
+		expect(lines).toContain(goal);
+		expect(lines).toContain("5 steps");
+		expect(lines).toContain("Check the docs.");
+		expect(lines).toContain("3 results");
+		expect(lines).toContain("Example.com/docs?q=a%20b#start");
+		expect(lines).toContain("╰──");
 		expect(lines).toContain(reportUrl);
+	});
+
+	it("draws a saved snapshot with the original spacing and settled boxes even while a run is active", async () => {
+		const { human } = server();
+		vi.mocked(fetch).mockImplementation(async (url) =>
+			String(url).endsWith("/auth/token")
+				? Response.json({ token: "bearer-for-ax" })
+				: Response.json({ ...evidence, state: "in_progress" }),
+		);
+		await viewRun("run-one", false);
+		const lines = human.mock.calls.map(([line]) => stripVTControlCharacters(String(line)));
+		const tally = lines.findIndex((line) => line.includes("5 steps"));
+		expect(tally).toBeGreaterThanOrEqual(0);
+		expect(lines[tally + 1]).toMatch(/╭/);
+		expect(lines.join("\n")).toContain("Example.com/docs?q=a%20b#start");
+		expect(lines.find((line) => line.includes("Example.com/docs?q=a%20b#start"))).toContain(
+			"✓ 200",
+		);
+		expect(lines).toContain("  in_progress");
 	});
 
 	it("opens an existing regular run by ID without launching a new one", async () => {

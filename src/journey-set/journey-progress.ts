@@ -17,11 +17,11 @@ export async function watchRun(
 			panel?.open();
 			await client.followRun(
 				run.runId,
-				(steps) => {
+				({ steps, totalSteps }) => {
 					if (!panel) return;
 					const tree = drawJourneyTree(buildJourneyTree(steps, run.goal, false));
 					panel.draw(
-						[`  ${journeySummary(steps)}`, "", ...tree.map((line) => `  ${line}`)],
+						[`  ${journeySummary(steps, totalSteps)}`, "", ...tree.map((line) => `  ${line}`)],
 						"Running",
 					);
 				},

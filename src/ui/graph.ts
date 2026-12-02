@@ -16,7 +16,7 @@ import { squeeze, stdoutWidth } from "./ansi";
 export type NodeTone = "root" | "ok" | "redirect" | "error" | "active";
 
 export interface GraphNode {
-	id: number;
+	id: JourneyStep["id"];
 	kind: "intent" | "search" | "fetch";
 	icon: string;
 	label: string;
@@ -58,7 +58,7 @@ function iconFor(step: JourneyStep): string {
 function nodeFor(step: JourneyStep, labelCap: number): GraphNode {
 	if (isSearchStep(step)) {
 		const query = step.input_display ?? String(step.input?.query ?? "search");
-		const hits = step.output_structured?.links?.length;
+		const hits = step.result_count ?? step.output_structured?.links?.length;
 		return {
 			id: step.id,
 			kind: "search",
@@ -126,7 +126,7 @@ export function buildJourneyTree(
 		children: [],
 	};
 
-	const nodesByStep = new Map<number, GraphNode>();
+	const nodesByStep = new Map<JourneyStep["id"], GraphNode>();
 	let queuedNotes: string[] = [];
 	let recentSearch: GraphNode | undefined;
 	let recentFetch: GraphNode | undefined;
@@ -169,10 +169,10 @@ export function buildJourneyTree(
 }
 
 /** "9 steps · 3 reasoning · 1 search" — zero parts omitted (except the total). */
-export function journeySummary(steps: JourneyStep[]): string {
+export function journeySummary(steps: JourneyStep[], totalSteps = steps.length): string {
 	const thinking = steps.filter((s) => s.kind === "reasoning").length;
 	const searching = steps.filter((s) => s.type === "tool_call" && isSearchStep(s)).length;
-	const parts = [`${pc.bold(String(steps.length))} steps`];
+	const parts = [`${pc.bold(String(totalSteps))} steps`];
 	if (thinking) parts.push(`${pc.bold(String(thinking))} reasoning`);
 	if (searching) parts.push(`${pc.bold(String(searching))} search${searching === 1 ? "" : "es"}`);
 	return parts.join(pc.dim("  ·  "));

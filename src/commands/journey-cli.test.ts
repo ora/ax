@@ -42,9 +42,9 @@ it("keeps a partner task public even when an API key for Ora's front is set", as
 
 it("runs one goal on Ora's front even when a partner key is set", async () => {
 	vi.stubEnv("ORA_PARTNER_API_KEY", "partner");
-	await runCommand(run, { rawArgs: ["Find docs", "--harness", "codex", "--json"] });
+	await runCommand(run, { rawArgs: ["Find docs", "--agent", "codex/provider/model", "--json"] });
 	expect(journeyCommand).toHaveBeenCalledWith(
-		expect.objectContaining({ intent: "Find docs", harness: "codex", json: true }),
+		expect.objectContaining({ intent: "Find docs", agent: "codex/provider/model", json: true }),
 	);
 	expect(deepJourneyCommand).not.toHaveBeenCalled();
 });
@@ -58,6 +58,8 @@ it("takes set goals and repeats through the explicit create command", async () =
 			"Find docs",
 			"--domain",
 			"example.com",
+			"--agent",
+			"codex/provider/model",
 			"--repeat",
 			"2",
 			"--yes",
@@ -66,7 +68,11 @@ it("takes set goals and repeats through the explicit create command", async () =
 	expect(journeySetRun).toHaveBeenCalledWith(
 		expect.objectContaining({
 			goals: ["Find pricing", "Find docs"],
-			flags: expect.objectContaining({ domain: "example.com", repeat: "2" }),
+			flags: expect.objectContaining({
+				domain: "example.com",
+				agent: "codex/provider/model",
+				repeat: "2",
+			}),
 			yes: true,
 		}),
 	);
@@ -76,6 +82,10 @@ it("takes set goals and repeats through the explicit create command", async () =
 it.each([
 	[journey, ["Find docs", "--domain", "example.com", "--harness", "codex"]],
 	[run, ["Find docs", "--api-key", "partner"]],
+	[run, ["Find docs", "--agent", "codex", "--model", "other"]],
+	[run, ["Find docs", "--agent", "codex,claude-code"]],
+	[run, ["set", "create", "Find docs", "--harness", "codex"]],
+	[run, ["set", "create", "Find docs", "--model", "a-model"]],
 	[run, ["set", "cancel", "id1", "id2"]],
 ])("rejects incompatible arguments before contacting either API", async (command, rawArgs) => {
 	vi.spyOn(console, "error").mockImplementation(() => {});
@@ -84,4 +94,13 @@ it.each([
 	expect(deepJourneyCommand).not.toHaveBeenCalled();
 	expect(journeyCommand).not.toHaveBeenCalled();
 	expect(journeySetRun).not.toHaveBeenCalled();
+});
+
+it("accepts the previous single-run selection for existing scripts", async () => {
+	await runCommand(run, {
+		rawArgs: ["Find docs", "--harness", "codex", "--model", "gpt-5.4-mini"],
+	});
+	expect(journeyCommand).toHaveBeenCalledWith(
+		expect.objectContaining({ agent: "codex", model: "gpt-5.4-mini" }),
+	);
 });
