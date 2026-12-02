@@ -20,10 +20,10 @@ import {
 	frontRequest,
 } from "./operation";
 
-async function connectArgs(op: FrontOperation) {
+async function connectArgs(op: FrontOperation, hostname?: string) {
 	const prompt = createInterface({ input: process.stdin, output: process.stderr });
 	try {
-		const host = (await prompt.question("Website hostname: ")).trim();
+		const host = hostname ?? (await prompt.question("Website hostname: ")).trim();
 		const choices = op.body?.find((field) => field.name === "method")?.choices ?? [];
 		const method = (await prompt.question(`Connection method (${choices.join(", ")}): `)).trim();
 		const args = [host, "--method", method];
@@ -55,8 +55,10 @@ async function execute(op: FrontOperation, raw: string[], connect: boolean) {
 	const json = raw.includes("--json");
 	let parsed: ReturnType<typeof frontRequest>;
 	try {
-		if (connect && !raw.length && process.stdin.isTTY && process.stderr.isTTY)
-			raw = await connectArgs(op);
+		if (connect && process.stdin.isTTY && process.stderr.isTTY) {
+			if (!raw.length || (raw.length === 1 && !raw[0].startsWith("-")))
+				raw = await connectArgs(op, raw[0]);
+		}
 		parsed = frontRequest(op, raw, connect);
 	} catch (error) {
 		reportError(
@@ -137,7 +139,7 @@ function leaf(op: FrontOperation, name: string, connect = false) {
 	const args = argumentsFor(op);
 	if (connect)
 		args.site.description =
-			"Website hostname, or a site ID with --hostname. Omit arguments on a terminal to be prompted.";
+			"Website hostname, or a site ID with --hostname. On a terminal, pass just the hostname to choose a method.";
 	return defineCommand({
 		meta: { name, description: `${op.summary}. Requires ${op.scope}.` },
 		args,

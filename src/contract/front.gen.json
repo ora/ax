@@ -708,8 +708,17 @@
         "type": "string"
       },
       {
+        "name": "vercelFramework",
+        "help": "vercel only: nextjs keeps the Next.js integration (the default when omitted); other installs native Vercel Routing Middleware for Astro and other frameworks. Use root middleware.ts, outside src/.",
+        "type": "string",
+        "choices": [
+          "nextjs",
+          "other"
+        ]
+      },
+      {
         "name": "nextVersion",
-        "help": "nextjs and vercel: the app's Next.js version (16 runs proxy.ts, 13 to 15 middleware.ts). Default 16.",
+        "help": "nextjs and vercel with vercelFramework nextjs: the app's Next.js version (16 runs proxy.ts, 13 to 15 middleware.ts). Default 16.",
         "type": "string",
         "choices": [
           "16",

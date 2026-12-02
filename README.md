@@ -57,7 +57,8 @@ npx ax front sites get acme.com --json
 ```
 
 `front connect` saves the connection method for an existing site. On a terminal,
-running it without arguments prompts for the hostname and method. Use
+running `ax front connect acme.com` prompts for the method. Omit the hostname
+and ax asks for that too. Use
 `front connection update <site> --file connection.json` for managed CDN and DNS
 settings. The install response gives the steps for your stack.
 
