@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.18.0](https://github.com/ora/ax/compare/v0.17.0...v0.18.0) (2026-12-06)
+
+
+### Features
+
+* **front:** manage Agent Front sites from ax ([#123](https://github.com/ora/ax/issues/123)) ([c46be26](https://github.com/ora/ax/commit/c46be26dccea5d854e9d37ba2dd06cf3fface2ad))
+
 ## [0.17.0](https://github.com/ora/ax/compare/v0.16.0...v0.17.0) (2026-12-02)
 
 
