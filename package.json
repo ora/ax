@@ -25,6 +25,7 @@
 	},
 	"scripts": {
 		"build": "rm -rf dist && tsup && tsc -p tsconfig.lib.json",
+		"contract:gen:front": "node scripts/front-contract-gen.mjs",
 		"contract:gen": "node scripts/contract-gen.mjs",
 		"smoke": "node scripts/smoke.mjs",
 		"smoke:webmcp": "node scripts/smoke-webmcp.mjs",

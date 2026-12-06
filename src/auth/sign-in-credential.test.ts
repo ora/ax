@@ -193,7 +193,7 @@ describe("a sign-in, as a person reads it", () => {
 			"ora closed the tunnel (4401): your sign-in no longer works. Run ax login.",
 		);
 		expect(credential.refusal.forbidden("tunnels:write + tunnels:connect")).toContain(
-			"a viewer cannot grant",
+			"Run ax login again",
 		);
 	});
 });

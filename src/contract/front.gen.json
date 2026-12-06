@@ -1,0 +1,1819 @@
+[
+  {
+    "id": "front.access.get",
+    "method": "GET",
+    "path": "/studio/v1/front/sites/{site}/access",
+    "summary": "Read how the site treats agents as a group",
+    "scope": "front.access:read",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      }
+    ]
+  },
+  {
+    "id": "front.access.update",
+    "method": "PATCH",
+    "path": "/studio/v1/front/sites/{site}/access",
+    "summary": "Change how the site treats agents as a group",
+    "scope": "front.access:write",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      }
+    ],
+    "body": [
+      {
+        "name": "impersonators",
+        "help": "null: back to flag",
+        "type": "json"
+      },
+      {
+        "name": "categoryDefaults",
+        "help": "Only the categories that change. null resets one to allow; null for the whole map resets every one",
+        "type": "json"
+      }
+    ]
+  },
+  {
+    "id": "front.actions.app.delete",
+    "method": "DELETE",
+    "path": "/studio/v1/front/sites/{site}/actions/{actionId}/app",
+    "summary": "Remove a tool action's app",
+    "scope": "front.actions:write",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      },
+      {
+        "name": "actionId",
+        "required": true,
+        "help": "The action's id: its `id` in the site's action list.",
+        "in": "path"
+      }
+    ]
+  },
+  {
+    "id": "front.actions.app.get",
+    "method": "GET",
+    "path": "/studio/v1/front/sites/{site}/actions/{actionId}/app",
+    "summary": "Read a tool action's app",
+    "scope": "front.actions:read",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      },
+      {
+        "name": "actionId",
+        "required": true,
+        "help": "The action's id: its `id` in the site's action list.",
+        "in": "path"
+      }
+    ]
+  },
+  {
+    "id": "front.actions.app.update",
+    "method": "PUT",
+    "path": "/studio/v1/front/sites/{site}/actions/{actionId}/app",
+    "summary": "Give a tool action an app you wrote",
+    "scope": "front.actions:write",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      },
+      {
+        "name": "actionId",
+        "required": true,
+        "help": "The action's id: its `id` in the site's action list.",
+        "in": "path"
+      }
+    ],
+    "body": [
+      {
+        "name": "html",
+        "required": true,
+        "help": "Your app: one self-contained HTML document, its scripts and styles inline, at most 512,000 bytes (UTF-8)",
+        "type": "string"
+      },
+      {
+        "name": "resourceOrigins",
+        "list": true,
+        "help": "The https origins (at most 16) the app may load images, fonts, scripts and styles from; the host blocks every other. Left out: none",
+        "type": "array"
+      },
+      {
+        "name": "connectOrigins",
+        "list": true,
+        "help": "The https origins (at most 16) the app may fetch from or open sockets to; the host blocks every other. Left out: none",
+        "type": "array"
+      }
+    ]
+  },
+  {
+    "id": "front.actions.create",
+    "method": "POST",
+    "path": "/studio/v1/front/sites/{site}/actions",
+    "summary": "Add a request action to the site",
+    "scope": "front.actions:write",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      },
+      {
+        "name": "Idempotency-Key",
+        "help": "A unique value per logical request (a UUID). A retry with the same key and the same request replays the first answer instead of running again; keys are kept 24 hours.",
+        "in": "header"
+      }
+    ],
+    "body": [
+      {
+        "name": "kind",
+        "required": true,
+        "help": "request: a request action from a template",
+        "type": "string",
+        "choices": [
+          "request"
+        ]
+      },
+      {
+        "name": "request",
+        "required": true,
+        "help": "The request action to add",
+        "type": "object"
+      }
+    ]
+  },
+  {
+    "id": "front.actions.delete",
+    "method": "DELETE",
+    "path": "/studio/v1/front/sites/{site}/actions/{actionId}",
+    "summary": "Delete a request action",
+    "scope": "front.actions:write",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      },
+      {
+        "name": "actionId",
+        "required": true,
+        "help": "The action's id: its `id` in the site's action list.",
+        "in": "path"
+      }
+    ]
+  },
+  {
+    "id": "front.actions.get",
+    "method": "GET",
+    "path": "/studio/v1/front/sites/{site}/actions/{actionId}",
+    "summary": "Read an action",
+    "scope": "front.actions:read",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      },
+      {
+        "name": "actionId",
+        "required": true,
+        "help": "The action's id: its `id` in the site's action list.",
+        "in": "path"
+      }
+    ]
+  },
+  {
+    "id": "front.actions.list",
+    "method": "GET",
+    "path": "/studio/v1/front/sites/{site}/actions",
+    "summary": "List the site's actions",
+    "scope": "front.actions:read",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      },
+      {
+        "name": "cursor",
+        "help": "Where this page starts: the previous page's `nextCursor`. Leave it out for the first page.",
+        "in": "query"
+      },
+      {
+        "name": "limit",
+        "help": "The most items one page holds: 1 to 200, 50 when left out.",
+        "in": "query"
+      },
+      {
+        "name": "kind",
+        "help": "Only actions of this kind. request: ones an agent fills in for the person and the business answers. tool: ones that act on the site, which ora built when the site's tools were set up.",
+        "in": "query"
+      },
+      {
+        "name": "status",
+        "help": "Only actions with this status. live: agents are offered it now. ready: a tool that works and is not offered yet. off: a request action that is not offered. broken: a tool whose last check by ora did not pass.",
+        "in": "query"
+      }
+    ]
+  },
+  {
+    "id": "front.actions.live.update",
+    "method": "PUT",
+    "path": "/studio/v1/front/sites/{site}/actions/{actionId}/live",
+    "summary": "Turn an action on or off",
+    "scope": "front.actions:write",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      },
+      {
+        "name": "actionId",
+        "required": true,
+        "help": "The action's id: its `id` in the site's action list.",
+        "in": "path"
+      }
+    ],
+    "body": [
+      {
+        "name": "live",
+        "required": true,
+        "help": "true: offer it to agents (a tool as ora last checked it working). false: stop offering it",
+        "type": "boolean"
+      }
+    ]
+  },
+  {
+    "id": "front.actions.update",
+    "method": "PATCH",
+    "path": "/studio/v1/front/sites/{site}/actions/{actionId}",
+    "summary": "Change a request action's settings",
+    "scope": "front.actions:write",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      },
+      {
+        "name": "actionId",
+        "required": true,
+        "help": "The action's id: its `id` in the site's action list.",
+        "in": "path"
+      }
+    ],
+    "body": [
+      {
+        "name": "title",
+        "help": "The action's new title, as people and agents read it; left out, it stays",
+        "type": "string"
+      },
+      {
+        "name": "request",
+        "help": "The request settings to change (mode, about, webhookUrl, pageUrl); a member left out keeps its value",
+        "type": "object"
+      }
+    ]
+  },
+  {
+    "id": "front.actionTemplates.list",
+    "method": "GET",
+    "path": "/studio/v1/front/sites/{site}/action-templates",
+    "summary": "List the templates request actions start from",
+    "scope": "front.actions:read",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      }
+    ]
+  },
+  {
+    "id": "front.address.get",
+    "method": "GET",
+    "path": "/studio/v1/front/sites/{site}/address",
+    "summary": "Read the site's agent address",
+    "scope": "front.connect:read",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      }
+    ]
+  },
+  {
+    "id": "front.address.update",
+    "method": "PATCH",
+    "path": "/studio/v1/front/sites/{site}/address",
+    "summary": "Rename the site's agent address",
+    "scope": "front.connect:write",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      }
+    ],
+    "body": [
+      {
+        "name": "name",
+        "help": "The new name: 3 to 40 characters: lower-case letters, digits and single hyphens, starting and ending with a letter or a digit; never an id, and never a name Ora keeps for itself (www, api, mcp, app, …). Surrounding spaces are dropped and it is lower-cased.",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "id": "front.agentFiles.delete",
+    "method": "DELETE",
+    "path": "/studio/v1/front/sites/{site}/agent-files/{kind}",
+    "summary": "Go back to an agent file's automatic version",
+    "scope": "front.pages:write",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      },
+      {
+        "name": "kind",
+        "required": true,
+        "help": "llms (/llms.txt), robots (/robots.txt), ai_catalog (/.well-known/ai-catalog.json), agents_md (/agents.md), openapi (/openapi.json), security_txt (/.well-known/security.txt), mcp_server_card (/mcp/server-card), mcp_manifest (/.well-known/mcp.json), poppy (/.well-known/poppy.json), openai_apps_challenge and mcp_registry_auth (domain proofs for assistant directories)",
+        "in": "path"
+      }
+    ]
+  },
+  {
+    "id": "front.agentFiles.get",
+    "method": "GET",
+    "path": "/studio/v1/front/sites/{site}/agent-files/{kind}",
+    "summary": "Read an agent file",
+    "scope": "front.pages:read",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      },
+      {
+        "name": "kind",
+        "required": true,
+        "help": "llms (/llms.txt), robots (/robots.txt), ai_catalog (/.well-known/ai-catalog.json), agents_md (/agents.md), openapi (/openapi.json), security_txt (/.well-known/security.txt), mcp_server_card (/mcp/server-card), mcp_manifest (/.well-known/mcp.json), poppy (/.well-known/poppy.json), openai_apps_challenge and mcp_registry_auth (domain proofs for assistant directories)",
+        "in": "path"
+      }
+    ]
+  },
+  {
+    "id": "front.agentFiles.list",
+    "method": "GET",
+    "path": "/studio/v1/front/sites/{site}/agent-files",
+    "summary": "List the agent files ora serves on the website",
+    "scope": "front.pages:read",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      },
+      {
+        "name": "cursor",
+        "help": "Where this page starts: the previous page's `nextCursor`. Leave it out for the first page.",
+        "in": "query"
+      },
+      {
+        "name": "limit",
+        "help": "The most items one page holds: 1 to 200, 50 when left out.",
+        "in": "query"
+      }
+    ]
+  },
+  {
+    "id": "front.agentFiles.regenerate",
+    "method": "POST",
+    "path": "/studio/v1/front/sites/{site}/agent-files/regenerate",
+    "summary": "Make the agent files' automatic versions again",
+    "scope": "front.pages:write",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      },
+      {
+        "name": "Idempotency-Key",
+        "help": "A unique value per logical request (a UUID). A retry with the same key and the same request replays the first answer instead of running again; keys are kept 24 hours.",
+        "in": "header"
+      }
+    ]
+  },
+  {
+    "id": "front.agentFiles.update",
+    "method": "PUT",
+    "path": "/studio/v1/front/sites/{site}/agent-files/{kind}",
+    "summary": "Publish an edited agent file",
+    "scope": "front.pages:write",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      },
+      {
+        "name": "kind",
+        "required": true,
+        "help": "llms (/llms.txt), robots (/robots.txt), ai_catalog (/.well-known/ai-catalog.json), agents_md (/agents.md), openapi (/openapi.json), security_txt (/.well-known/security.txt), mcp_server_card (/mcp/server-card), mcp_manifest (/.well-known/mcp.json), poppy (/.well-known/poppy.json), openai_apps_challenge and mcp_registry_auth (domain proofs for assistant directories)",
+        "in": "path"
+      }
+    ],
+    "body": [
+      {
+        "name": "content",
+        "required": true,
+        "help": "The file's new text, published to the live website at once (no deploy). It is checked first: a file that would harm the site (a robots.txt line that is not a directive, say) is refused.",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "id": "front.connection.checks.create",
+    "method": "POST",
+    "path": "/studio/v1/front/sites/{site}/connection/checks",
+    "summary": "Check the website connection",
+    "scope": "front.connect:write",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      },
+      {
+        "name": "Idempotency-Key",
+        "help": "A unique value per logical request (a UUID). A retry with the same key and the same request replays the first answer instead of running again; keys are kept 24 hours.",
+        "in": "header"
+      }
+    ],
+    "watch": true
+  },
+  {
+    "id": "front.connection.credentials.create",
+    "method": "POST",
+    "path": "/studio/v1/front/sites/{site}/connection/credentials",
+    "summary": "Mint a transmitter credential for the site",
+    "scope": "front.transmitters:mint",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      }
+    ]
+  },
+  {
+    "id": "front.connection.credentials.delete",
+    "method": "DELETE",
+    "path": "/studio/v1/front/sites/{site}/connection/credentials/{credentialId}",
+    "summary": "Revoke a transmitter credential",
+    "scope": "front.connect:write",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      },
+      {
+        "name": "credentialId",
+        "required": true,
+        "help": "The transmitter credential's id: its `id` in the connection's `credentials`, or as minting it answered it.",
+        "in": "path"
+      }
+    ]
+  },
+  {
+    "id": "front.connection.delete",
+    "method": "DELETE",
+    "path": "/studio/v1/front/sites/{site}/connection",
+    "summary": "Disconnect the managed CDN",
+    "scope": "front.connect:write",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      }
+    ]
+  },
+  {
+    "id": "front.connection.dnsRecords.list",
+    "method": "GET",
+    "path": "/studio/v1/front/sites/{site}/connection/dns-records",
+    "summary": "List the DNS records the managed CDN needs",
+    "scope": "front.connect:read",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      },
+      {
+        "name": "cursor",
+        "help": "Where this page starts: the previous page's `nextCursor`. Leave it out for the first page.",
+        "in": "query"
+      },
+      {
+        "name": "limit",
+        "help": "The most items one page holds: 1 to 200, 50 when left out.",
+        "in": "query"
+      }
+    ]
+  },
+  {
+    "id": "front.connection.dnsRestoration.create",
+    "method": "POST",
+    "path": "/studio/v1/front/sites/{site}/connection/dns-restoration",
+    "summary": "Confirm the original DNS records are back",
+    "scope": "front.connect:write",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      },
+      {
+        "name": "Idempotency-Key",
+        "help": "A unique value per logical request (a UUID). A retry with the same key and the same request replays the first answer instead of running again; keys are kept 24 hours.",
+        "in": "header"
+      }
+    ],
+    "body": [
+      {
+        "name": "records",
+        "required": true,
+        "list": true,
+        "help": "The records now at the DNS provider: they must match the connection's saved original records exactly",
+        "type": "array"
+      }
+    ]
+  },
+  {
+    "id": "front.connection.get",
+    "method": "GET",
+    "path": "/studio/v1/front/sites/{site}/connection",
+    "summary": "Read the site's website connection",
+    "scope": "front.connect:read",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      }
+    ]
+  },
+  {
+    "id": "front.connection.install.get",
+    "method": "GET",
+    "path": "/studio/v1/front/sites/{site}/connection/install",
+    "summary": "Read how to install the website's transmitter",
+    "scope": "front.connect:read",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      }
+    ]
+  },
+  {
+    "id": "front.connection.originChanges.create",
+    "method": "POST",
+    "path": "/studio/v1/front/sites/{site}/connection/origin-changes",
+    "summary": "Change the origin the managed CDN fetches from",
+    "scope": "front.connect:write",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      },
+      {
+        "name": "Idempotency-Key",
+        "help": "A unique value per logical request (a UUID). A retry with the same key and the same request replays the first answer instead of running again; keys are kept 24 hours.",
+        "in": "header"
+      }
+    ],
+    "body": [
+      {
+        "name": "originUrl",
+        "required": true,
+        "help": "The new HTTPS origin (https://origin2.acme.com): a public hostname, not the hostname visitors use",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "id": "front.connection.originChanges.get",
+    "method": "GET",
+    "path": "/studio/v1/front/sites/{site}/connection/origin-changes/{changeId}",
+    "summary": "Read an origin change",
+    "scope": "front.connect:read",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      },
+      {
+        "name": "changeId",
+        "required": true,
+        "help": "The origin change's id, as changing the origin answered it.",
+        "in": "path"
+      }
+    ]
+  },
+  {
+    "id": "front.connection.update",
+    "method": "PUT",
+    "path": "/studio/v1/front/sites/{site}/connection",
+    "summary": "Connect the website: save its connection method",
+    "scope": "front.connect:write",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      }
+    ],
+    "body": [
+      {
+        "name": "method",
+        "required": true,
+        "help": "managed: Ora's CDN in front of the website (DNS changes, no code). cloudflare, vercel, nextjs, express: a transmitter in the website's own stack (GET …/connection/install has its code). Any other stack has no transmitter yet: ask Ora.",
+        "type": "string",
+        "choices": [
+          "managed",
+          "cloudflare",
+          "vercel",
+          "nextjs",
+          "express"
+        ]
+      },
+      {
+        "name": "hostname",
+        "required": true,
+        "help": "The hostname visitors land on (www.acme.com): the site's domain or a subdomain of it. On the managed CDN, a root domain needs DNS that supports it (managed.dnsManagement).",
+        "type": "string"
+      },
+      {
+        "name": "vercelFramework",
+        "help": "vercel only: nextjs keeps the Next.js integration (the default when omitted); other installs native Vercel Routing Middleware for Astro and other frameworks. Use root middleware.ts, outside src/.",
+        "type": "string",
+        "choices": [
+          "nextjs",
+          "other"
+        ]
+      },
+      {
+        "name": "nextVersion",
+        "help": "nextjs and vercel with vercelFramework nextjs: the app's Next.js version (16 runs proxy.ts, 13 to 15 middleware.ts). Default 16.",
+        "type": "string",
+        "choices": [
+          "16",
+          "13-15"
+        ]
+      },
+      {
+        "name": "existingMiddleware",
+        "help": "Transmitters: the app already has a middleware or proxy file to compose with. Default false.",
+        "type": "boolean"
+      },
+      {
+        "name": "managed",
+        "help": "Required for the managed method, refused for any other: the website's host and its DNS today",
+        "type": "object"
+      }
+    ]
+  },
+  {
+    "id": "front.connection.wordpressPlugin.get",
+    "method": "GET",
+    "path": "/studio/v1/front/sites/{site}/connection/wordpress-plugin",
+    "summary": "Download the WordPress origin plugin",
+    "scope": "front.connect:read",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      }
+    ]
+  },
+  {
+    "id": "front.denials.list",
+    "method": "GET",
+    "path": "/studio/v1/front/sites/{site}/denials",
+    "summary": "List the requests the site denied agents",
+    "scope": "front.access:read",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      },
+      {
+        "name": "from",
+        "required": true,
+        "help": "First day, inclusive (YYYY-MM-DD, UTC)",
+        "in": "query"
+      },
+      {
+        "name": "to",
+        "required": true,
+        "help": "Last day, inclusive (YYYY-MM-DD, UTC)",
+        "in": "query"
+      },
+      {
+        "name": "cursor",
+        "help": "Where this page starts: the previous page's `nextCursor`. Leave it out for the first page.",
+        "in": "query"
+      },
+      {
+        "name": "limit",
+        "help": "The most items one page holds: 1 to 200, 50 when left out.",
+        "in": "query"
+      }
+    ]
+  },
+  {
+    "id": "front.feedback.list",
+    "method": "GET",
+    "path": "/studio/v1/front/sites/{site}/feedback",
+    "summary": "List what agents reported after using the site",
+    "scope": "front.traffic:read",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      },
+      {
+        "name": "cursor",
+        "help": "Where this page starts: the previous page's `nextCursor`. Leave it out for the first page.",
+        "in": "query"
+      },
+      {
+        "name": "limit",
+        "help": "The most items one page holds: 1 to 200, 50 when left out.",
+        "in": "query"
+      }
+    ]
+  },
+  {
+    "id": "front.hosting.detect",
+    "method": "GET",
+    "path": "/studio/v1/front/hosting",
+    "summary": "Detect where a website is hosted",
+    "scope": "front.connect:read",
+    "params": [
+      {
+        "name": "url",
+        "required": true,
+        "help": "The website: a hostname (www.acme.com) or a URL. It must be one of the organization's sites, or beneath one.",
+        "in": "query"
+      }
+    ]
+  },
+  {
+    "id": "front.mcpServer.get",
+    "method": "GET",
+    "path": "/studio/v1/front/sites/{site}/mcp-server",
+    "summary": "Read where the site's MCP tools come from",
+    "scope": "front.connect:read",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      }
+    ]
+  },
+  {
+    "id": "front.mcpServer.update",
+    "method": "PATCH",
+    "path": "/studio/v1/front/sites/{site}/mcp-server",
+    "summary": "Change where the site's MCP tools come from",
+    "scope": "front.connect:write",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      }
+    ],
+    "body": [
+      {
+        "name": "server",
+        "help": "{ path }: connect the site's own public MCP server at that path of its website, or move it there; ora first checks that a public MCP server answers there, and saves nothing otherwise. null: disconnect it, and the source is undecided until chosen again. Left out, the server stays as it is.",
+        "type": "json"
+      },
+      {
+        "name": "source",
+        "help": "ora: let ora host the site's MCP server (Studio's Host one for me). While the site's own server is connected, send `server: null` with it.",
+        "type": "string"
+      },
+      {
+        "name": "ask",
+        "help": "Offer ora's Ask tool to agents (true) or not (false); left out, it stays",
+        "type": "boolean"
+      },
+      {
+        "name": "feedback",
+        "help": "Offer ora's Send feedback tool to agents (true) or not (false); left out, it stays",
+        "type": "boolean"
+      },
+      {
+        "name": "oraTools",
+        "help": "Offer the tools ora built for the site (true) or not (false) while ora hosts the server; left out, it stays",
+        "type": "boolean"
+      }
+    ]
+  },
+  {
+    "id": "front.pages.agentVersion.delete",
+    "method": "DELETE",
+    "path": "/studio/v1/front/sites/{site}/pages/{pageId}/agent-version",
+    "summary": "Restore a page's automatic agent version",
+    "scope": "front.pages:write",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      },
+      {
+        "name": "pageId",
+        "required": true,
+        "help": "The page's id, from front.pages.list (`?path=` finds any page's). The same for the same path, always.",
+        "in": "path"
+      }
+    ]
+  },
+  {
+    "id": "front.pages.agentVersion.regenerate",
+    "method": "POST",
+    "path": "/studio/v1/front/sites/{site}/pages/{pageId}/agent-version/regenerate",
+    "summary": "Make a page's automatic agent version again",
+    "scope": "front.pages:write",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      },
+      {
+        "name": "pageId",
+        "required": true,
+        "help": "The page's id, from front.pages.list (`?path=` finds any page's). The same for the same path, always.",
+        "in": "path"
+      },
+      {
+        "name": "Idempotency-Key",
+        "help": "A unique value per logical request (a UUID). A retry with the same key and the same request replays the first answer instead of running again; keys are kept 24 hours.",
+        "in": "header"
+      }
+    ]
+  },
+  {
+    "id": "front.pages.agentVersion.update",
+    "method": "PUT",
+    "path": "/studio/v1/front/sites/{site}/pages/{pageId}/agent-version",
+    "summary": "Publish an edited agent version of a page",
+    "scope": "front.pages:write",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      },
+      {
+        "name": "pageId",
+        "required": true,
+        "help": "The page's id, from front.pages.list (`?path=` finds any page's). The same for the same path, always.",
+        "in": "path"
+      }
+    ],
+    "body": [
+      {
+        "name": "content",
+        "required": true,
+        "help": "The page's Markdown for agents, served verbatim. To go back to automatic, DELETE the agent version.",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "id": "front.pages.get",
+    "method": "GET",
+    "path": "/studio/v1/front/sites/{site}/pages/{pageId}",
+    "summary": "Read a page and its agent version",
+    "scope": "front.pages:read",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      },
+      {
+        "name": "pageId",
+        "required": true,
+        "help": "The page's id, from front.pages.list (`?path=` finds any page's). The same for the same path, always.",
+        "in": "path"
+      }
+    ]
+  },
+  {
+    "id": "front.pages.list",
+    "method": "GET",
+    "path": "/studio/v1/front/sites/{site}/pages",
+    "summary": "List the website's pages as agents meet them",
+    "scope": "front.pages:read",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      },
+      {
+        "name": "cursor",
+        "help": "Where this page starts: the previous page's `nextCursor`. Leave it out for the first page.",
+        "in": "query"
+      },
+      {
+        "name": "limit",
+        "help": "The most items one page holds: 1 to 200, 50 when left out.",
+        "in": "query"
+      },
+      {
+        "name": "path",
+        "help": "Find the page at this path; listed even when ora knows nothing of it",
+        "in": "query"
+      },
+      {
+        "name": "q",
+        "help": "Only pages whose path contains this text (any case)",
+        "in": "query"
+      }
+    ]
+  },
+  {
+    "id": "front.pages.screenshot.get",
+    "method": "GET",
+    "path": "/studio/v1/front/sites/{site}/pages/{pageId}/screenshot",
+    "summary": "Take a screenshot of a page as people see it",
+    "scope": "front.pages:read",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      },
+      {
+        "name": "pageId",
+        "required": true,
+        "help": "The page's id, from front.pages.list (`?path=` finds any page's). The same for the same path, always.",
+        "in": "path"
+      }
+    ]
+  },
+  {
+    "id": "front.protocols.get",
+    "method": "GET",
+    "path": "/studio/v1/front/sites/{site}/protocols",
+    "summary": "Read which protocols agents can use",
+    "scope": "front.connect:read",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      }
+    ]
+  },
+  {
+    "id": "front.protocols.update",
+    "method": "PATCH",
+    "path": "/studio/v1/front/sites/{site}/protocols",
+    "summary": "Switch protocols on or off",
+    "scope": "front.connect:write",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      }
+    ],
+    "body": [
+      {
+        "name": "address",
+        "help": "Switches at the agent address",
+        "type": "object"
+      },
+      {
+        "name": "website",
+        "help": "Switches on the website. Turning one on needs the website to answer (websiteAvailability: a connected website, Agent Serving on, a live site); turning one off never does.",
+        "type": "object"
+      }
+    ]
+  },
+  {
+    "id": "front.questions.list",
+    "method": "GET",
+    "path": "/studio/v1/front/sites/{site}/questions",
+    "summary": "Read the questions agents asked the site's agent address",
+    "scope": "front.traffic:read",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      },
+      {
+        "name": "from",
+        "required": true,
+        "help": "First day, inclusive (YYYY-MM-DD, UTC)",
+        "in": "query"
+      },
+      {
+        "name": "to",
+        "required": true,
+        "help": "Last day, inclusive (YYYY-MM-DD, UTC)",
+        "in": "query"
+      },
+      {
+        "name": "limit",
+        "help": "How many questions, most asked first",
+        "in": "query"
+      },
+      {
+        "name": "result",
+        "help": "all: every question asked. not_on_site: only the questions the site's pages had nothing for at least once, the gaps worth answering on the website",
+        "in": "query"
+      }
+    ]
+  },
+  {
+    "id": "front.readerAccess.check",
+    "method": "POST",
+    "path": "/studio/v1/front/sites/{site}/reader-access/checks",
+    "summary": "Check again whether Ora's reader can read the site",
+    "scope": "front.sites:write",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      },
+      {
+        "name": "Idempotency-Key",
+        "help": "A unique value per logical request (a UUID). A retry with the same key and the same request replays the first answer instead of running again; keys are kept 24 hours.",
+        "in": "header"
+      }
+    ]
+  },
+  {
+    "id": "front.readerAccess.get",
+    "method": "GET",
+    "path": "/studio/v1/front/sites/{site}/reader-access",
+    "summary": "Whether Ora's reader can read the site",
+    "scope": "front.sites:read",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      }
+    ]
+  },
+  {
+    "id": "front.requests.list",
+    "method": "GET",
+    "path": "/studio/v1/front/sites/{site}/requests",
+    "summary": "List the requests agents made",
+    "scope": "front.requests:read",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      },
+      {
+        "name": "cursor",
+        "help": "Where this page starts: the previous page's `nextCursor`. Leave it out for the first page.",
+        "in": "query"
+      },
+      {
+        "name": "limit",
+        "help": "The most items one page holds: 1 to 200, 50 when left out.",
+        "in": "query"
+      },
+      {
+        "name": "status",
+        "help": "Only requests with this status. open: it waits on you. handled: you answered it, or your webhook took it.",
+        "in": "query"
+      },
+      {
+        "name": "actionId",
+        "help": "Only the requests that came through this action",
+        "in": "query"
+      }
+    ]
+  },
+  {
+    "id": "front.requests.update",
+    "method": "PATCH",
+    "path": "/studio/v1/front/sites/{site}/requests/{requestId}",
+    "summary": "Mark a request handled, or open again",
+    "scope": "front.requests:write",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      },
+      {
+        "name": "requestId",
+        "required": true,
+        "help": "The request's id: its `id` in the site's request list.",
+        "in": "path"
+      }
+    ],
+    "body": [
+      {
+        "name": "status",
+        "required": true,
+        "help": "handled: you answered the person, so it no longer waits on you. open: it waits on you again.",
+        "type": "string",
+        "choices": [
+          "open",
+          "handled"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "front.score.get",
+    "method": "GET",
+    "path": "/studio/v1/front/sites/{site}/score",
+    "summary": "Read the site's Ora Score",
+    "scope": "front.sites:read",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      }
+    ]
+  },
+  {
+    "id": "front.serving.get",
+    "method": "GET",
+    "path": "/studio/v1/front/sites/{site}/serving",
+    "summary": "Read how ora serves agents on the website",
+    "scope": "front.pages:read",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      }
+    ]
+  },
+  {
+    "id": "front.serving.update",
+    "method": "PATCH",
+    "path": "/studio/v1/front/sites/{site}/serving",
+    "summary": "Change how ora serves agents on the website",
+    "scope": "front.pages:write",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      }
+    ],
+    "body": [
+      {
+        "name": "mode",
+        "help": "off (the default): ora serves nothing on the website; the connection only reports agent traffic. monitor: ora prepares everything, so previews show what it would serve, but serves nothing. autopilot: ora serves agents (Agent Serving, in the app).",
+        "type": "string",
+        "choices": [
+          "off",
+          "monitor",
+          "autopilot"
+        ]
+      },
+      {
+        "name": "markdown",
+        "help": "The Markdown switches to change; a member left out keeps its value. Turning enabled off turns negotiate off too",
+        "type": "object"
+      },
+      {
+        "name": "agentFiles",
+        "help": "The agent files switch to change; left out, it keeps its value",
+        "type": "object"
+      }
+    ]
+  },
+  {
+    "id": "front.sites.create",
+    "method": "POST",
+    "path": "/studio/v1/front/sites",
+    "summary": "Create a Front site and start its first build",
+    "scope": "front.sites:write",
+    "params": [
+      {
+        "name": "Idempotency-Key",
+        "help": "A unique value per logical request (a UUID). A retry with the same key and the same request replays the first answer instead of running again; keys are kept 24 hours.",
+        "in": "header"
+      }
+    ],
+    "body": [
+      {
+        "name": "url",
+        "required": true,
+        "help": "The website: a hostname (acme.com) or a URL (https://www.acme.com/)",
+        "type": "string"
+      }
+    ],
+    "watch": true
+  },
+  {
+    "id": "front.sites.get",
+    "method": "GET",
+    "path": "/studio/v1/front/sites/{site}",
+    "summary": "Read a Front site",
+    "scope": "front.sites:read",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      }
+    ],
+    "watch": true
+  },
+  {
+    "id": "front.sites.list",
+    "method": "GET",
+    "path": "/studio/v1/front/sites",
+    "summary": "List the organization's Front sites",
+    "scope": "front.sites:read",
+    "params": [
+      {
+        "name": "cursor",
+        "help": "Where this page starts: the previous page's `nextCursor`. Leave it out for the first page.",
+        "in": "query"
+      },
+      {
+        "name": "limit",
+        "help": "The most items one page holds: 1 to 200, 50 when left out.",
+        "in": "query"
+      },
+      {
+        "name": "hostname",
+        "help": "Find the site with this hostname (canonicalized)",
+        "in": "query"
+      }
+    ]
+  },
+  {
+    "id": "front.sites.retry",
+    "method": "POST",
+    "path": "/studio/v1/front/sites/{site}/retry",
+    "summary": "Retry a failed setup",
+    "scope": "front.sites:write",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      },
+      {
+        "name": "Idempotency-Key",
+        "help": "A unique value per logical request (a UUID). A retry with the same key and the same request replays the first answer instead of running again; keys are kept 24 hours.",
+        "in": "header"
+      }
+    ],
+    "watch": true
+  },
+  {
+    "id": "front.sites.stream",
+    "method": "GET",
+    "path": "/studio/v1/front/sites/{site}/events",
+    "summary": "Follow a Front site's status",
+    "scope": "front.sites:read",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      }
+    ],
+    "stream": true
+  },
+  {
+    "id": "front.toolSetups.create",
+    "method": "POST",
+    "path": "/studio/v1/front/sites/{site}/tool-setups",
+    "summary": "Set up the site's tools",
+    "scope": "front.actions:write",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      },
+      {
+        "name": "Idempotency-Key",
+        "help": "A unique value per logical request (a UUID). A retry with the same key and the same request replays the first answer instead of running again; keys are kept 24 hours.",
+        "in": "header"
+      }
+    ],
+    "body": [
+      {
+        "name": "discover",
+        "help": "false: add the request actions only (a site whose own MCP server brings its tools); no discovery runs",
+        "type": "boolean"
+      }
+    ],
+    "watch": true
+  },
+  {
+    "id": "front.toolSetups.get",
+    "method": "GET",
+    "path": "/studio/v1/front/sites/{site}/tool-setups/{setupId}",
+    "summary": "Read a tool setup",
+    "scope": "front.actions:read",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      },
+      {
+        "name": "setupId",
+        "required": true,
+        "help": "The tool setup's id, as setting up the site's tools answered it.",
+        "in": "path"
+      }
+    ],
+    "watch": true
+  },
+  {
+    "id": "front.traffic.answers.list",
+    "method": "GET",
+    "path": "/studio/v1/front/sites/{site}/traffic/answers",
+    "summary": "Count the answers the site's Front served agents",
+    "scope": "front.traffic:read",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      },
+      {
+        "name": "from",
+        "required": true,
+        "help": "First day, inclusive (YYYY-MM-DD, UTC)",
+        "in": "query"
+      },
+      {
+        "name": "to",
+        "required": true,
+        "help": "Last day, inclusive (YYYY-MM-DD, UTC)",
+        "in": "query"
+      }
+    ]
+  },
+  {
+    "id": "front.traffic.get",
+    "method": "GET",
+    "path": "/studio/v1/front/sites/{site}/traffic",
+    "summary": "Read the site's traffic and how much of it is agents",
+    "scope": "front.traffic:read",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      },
+      {
+        "name": "from",
+        "required": true,
+        "help": "First day, inclusive (YYYY-MM-DD, UTC)",
+        "in": "query"
+      },
+      {
+        "name": "to",
+        "required": true,
+        "help": "Last day, inclusive (YYYY-MM-DD, UTC)",
+        "in": "query"
+      },
+      {
+        "name": "page",
+        "list": true,
+        "help": "Only these pages: paths starting with /, repeat the parameter for several (at most 50)",
+        "in": "query"
+      }
+    ]
+  },
+  {
+    "id": "front.traffic.hosts.list",
+    "method": "GET",
+    "path": "/studio/v1/front/sites/{site}/traffic/hosts",
+    "summary": "List the site's hosts that report traffic",
+    "scope": "front.traffic:read",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      }
+    ]
+  },
+  {
+    "id": "front.traffic.misses.list",
+    "method": "GET",
+    "path": "/studio/v1/front/sites/{site}/traffic/misses",
+    "summary": "List what agents asked for and did not get",
+    "scope": "front.traffic:read",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      },
+      {
+        "name": "from",
+        "required": true,
+        "help": "First day, inclusive (YYYY-MM-DD, UTC)",
+        "in": "query"
+      },
+      {
+        "name": "to",
+        "required": true,
+        "help": "Last day, inclusive (YYYY-MM-DD, UTC)",
+        "in": "query"
+      },
+      {
+        "name": "agents",
+        "help": "all: every agent. live: AIs reading for a person who was waiting. crawl: crawlers",
+        "in": "query"
+      },
+      {
+        "name": "limit",
+        "help": "How many paths, most missed first",
+        "in": "query"
+      },
+      {
+        "name": "minMisses",
+        "help": "Leave out paths missed fewer times than this: below it a miss is noise (a stray probe, a typo)",
+        "in": "query"
+      }
+    ]
+  },
+  {
+    "id": "front.traffic.pages.list",
+    "method": "GET",
+    "path": "/studio/v1/front/sites/{site}/traffic/pages",
+    "summary": "List the paths agents read most",
+    "scope": "front.traffic:read",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      },
+      {
+        "name": "from",
+        "required": true,
+        "help": "First day, inclusive (YYYY-MM-DD, UTC)",
+        "in": "query"
+      },
+      {
+        "name": "to",
+        "required": true,
+        "help": "Last day, inclusive (YYYY-MM-DD, UTC)",
+        "in": "query"
+      },
+      {
+        "name": "agents",
+        "help": "all: every agent. live: AIs reading for a person who was waiting. crawl: crawlers",
+        "in": "query"
+      },
+      {
+        "name": "limit",
+        "help": "How many paths, busiest first",
+        "in": "query"
+      },
+      {
+        "name": "page",
+        "list": true,
+        "help": "Only these pages: paths starting with /, repeat the parameter for several (at most 50)",
+        "in": "query"
+      },
+      {
+        "name": "group",
+        "help": "A path from this list: also return the real pages behind it, by agent reads",
+        "in": "query"
+      }
+    ]
+  },
+  {
+    "id": "front.traffic.protocols.list",
+    "method": "GET",
+    "path": "/studio/v1/front/sites/{site}/traffic/protocols",
+    "summary": "Read how agents used the site's agent protocols",
+    "scope": "front.traffic:read",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      },
+      {
+        "name": "from",
+        "required": true,
+        "help": "First day, inclusive (YYYY-MM-DD, UTC)",
+        "in": "query"
+      },
+      {
+        "name": "to",
+        "required": true,
+        "help": "Last day, inclusive (YYYY-MM-DD, UTC)",
+        "in": "query"
+      },
+      {
+        "name": "callers",
+        "help": "all: every call. agents: only agents' calls, without people or Ora's own checks (an ask counts once it asks something, a call to the site's own MCP tools whether or not it says why). WebMCP always counts every call.",
+        "in": "query"
+      }
+    ]
+  },
+  {
+    "id": "front.traffic.referrals.list",
+    "method": "GET",
+    "path": "/studio/v1/front/sites/{site}/traffic/referrals",
+    "summary": "List the AI surfaces that send people to the site",
+    "scope": "front.traffic:read",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      },
+      {
+        "name": "from",
+        "required": true,
+        "help": "First day, inclusive (YYYY-MM-DD, UTC)",
+        "in": "query"
+      },
+      {
+        "name": "to",
+        "required": true,
+        "help": "Last day, inclusive (YYYY-MM-DD, UTC)",
+        "in": "query"
+      },
+      {
+        "name": "limit",
+        "help": "How many surfaces, busiest first",
+        "in": "query"
+      },
+      {
+        "name": "page",
+        "list": true,
+        "help": "Only these pages: paths starting with /, repeat the parameter for several (at most 50)",
+        "in": "query"
+      }
+    ]
+  },
+  {
+    "id": "front.usage.get",
+    "method": "GET",
+    "path": "/studio/v1/front/usage",
+    "summary": "Read the organization's Front plan and usage",
+    "scope": "front.sites:read"
+  },
+  {
+    "id": "front.visitors.list",
+    "method": "GET",
+    "path": "/studio/v1/front/sites/{site}/visitors",
+    "summary": "List the agents that visit the site",
+    "scope": "front.access:read",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      },
+      {
+        "name": "from",
+        "required": true,
+        "help": "First day, inclusive (YYYY-MM-DD, UTC)",
+        "in": "query"
+      },
+      {
+        "name": "to",
+        "required": true,
+        "help": "Last day, inclusive (YYYY-MM-DD, UTC)",
+        "in": "query"
+      },
+      {
+        "name": "include",
+        "help": "seen: the agents that visited in the window. all: also every agent Ora knows that did not, so you can rule on one before it comes",
+        "in": "query"
+      }
+    ]
+  },
+  {
+    "id": "front.visitors.rule.delete",
+    "method": "DELETE",
+    "path": "/studio/v1/front/sites/{site}/visitors/{visitorId}/rule",
+    "summary": "Remove the site's rule for one agent",
+    "scope": "front.access:write",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      },
+      {
+        "name": "visitorId",
+        "required": true,
+        "help": "An agent's id as GET …/visitors lists it (gptbot, chatgpt-user). Not a UUID",
+        "in": "path"
+      }
+    ]
+  },
+  {
+    "id": "front.visitors.rule.update",
+    "method": "PUT",
+    "path": "/studio/v1/front/sites/{site}/visitors/{visitorId}/rule",
+    "summary": "Allow or block one agent",
+    "scope": "front.access:write",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      },
+      {
+        "name": "visitorId",
+        "required": true,
+        "help": "An agent's id as GET …/visitors lists it (gptbot, chatgpt-user). Not a UUID",
+        "in": "path"
+      }
+    ],
+    "body": [
+      {
+        "name": "action",
+        "required": true,
+        "help": "allow: agents may come in (an agent's own rule also writes an Allow line in robots.txt). block: a robots.txt Disallow AND a 403 at the site's edge, before the request reaches the website",
+        "type": "string",
+        "choices": [
+          "allow",
+          "block"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "front.webhookSigningKey.reveal",
+    "method": "POST",
+    "path": "/studio/v1/front/sites/{site}/webhook-signing-key/reveal",
+    "summary": "Reveal the site's webhook signing key",
+    "scope": "front.secrets:reveal",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      }
+    ]
+  },
+  {
+    "id": "front.webmcp.generate",
+    "method": "POST",
+    "path": "/studio/v1/front/sites/{site}/webmcp/generate",
+    "summary": "Generate the site's WebMCP tools",
+    "scope": "front.connect:write",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      },
+      {
+        "name": "Idempotency-Key",
+        "help": "A unique value per logical request (a UUID). A retry with the same key and the same request replays the first answer instead of running again; keys are kept 24 hours.",
+        "in": "header"
+      }
+    ]
+  },
+  {
+    "id": "front.webmcp.get",
+    "method": "GET",
+    "path": "/studio/v1/front/sites/{site}/webmcp",
+    "summary": "Read the site's WebMCP tools",
+    "scope": "front.connect:read",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      }
+    ]
+  }
+]

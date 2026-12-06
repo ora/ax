@@ -30,8 +30,51 @@ Commands:
 - **`webmcp-audit <url>`** — audit a page's `document.modelContext` tools in a real browser. Works on any http(s) URL, localhost included, so you can check a surface before you publish it. Measures the page the way ora's capture worker does and has ora score it; nothing is stored, published, or ranked.
 - **`journey --domain <site>`** — run a real AI agent at a site on one of ora's curated tasks through the public journey API: no key, no workspace. A partner API key unlocks a goal of your own and a larger allowance. `ax deep-journey <url>` is a supported alias.
 - **`run "<goal>"`** — run one evaluation on Ora's front. For multiple goals, harnesses or repeats use [`ax run set create`](#evaluation-sets). Both require a sign-in or API key for Ora's front.
+- **`front`** — create sites, configure website connections, and manage an existing Front. [Site management guide](#manage-an-agent-front-site).
 - **`skill [name]`** — list, print, or install ora's agent skills, digest-verified from the public registry.
 - **`generate-files <domain>`** — draft the files agents look for on a site (`ard.json`, `ai-catalog.json`, `poppy.json`, `llms.txt`, a `robots.txt` edit, an API catalog, MCP server cards), filled in from ora's last scan of the domain.
+
+## Manage an Agent Front site
+
+Sign in once with `ax login` to manage Front sites and run evaluations. You can
+read traffic and manage website connections, pages, agent access, requests, and
+actions. Choose which permissions to grant on the approval screen. If you signed
+in with an older version of ax, run `ax login` again to approve the new scopes.
+For CI, set `ORA_API_KEY` to a platform key with the scope shown by each command’s `--help`.
+Creating a site requires `front.sites:write`
+and a work email on the site's domain. Saving the website connection requires
+`front.connect:write` and an organization owner or admin.
+
+```sh
+npx ax login
+npx ax front sites create acme.com
+npx ax front sites list
+npx ax front hosting detect --url acme.com
+npx ax front connect acme.com --method nextjs
+npx ax front connection install get acme.com
+npx ax front connection credentials create acme.com
+# After deploying the transmitter, verify that traffic reaches Front.
+npx ax front connection checks create acme.com
+npx ax front sites get acme.com --json
+```
+
+For a transmitter connection, an organization owner or admin can approve `front.transmitters:mint`
+during `ax login` and run `front connection credentials create` with that sign-in.
+Store the returned `secret` as `ORA_INGEST_KEY` in the transmitter’s server-side
+secret store. Ora returns it only once. Managed CDN connections skip this step.
+
+`front connect` saves the connection method for an existing site. On a terminal,
+running `ax front connect acme.com` prompts for the method. Omit the hostname
+and ax asks for that too. Use
+`front connection update <site> --file connection.json` for managed CDN and DNS
+settings. The install response gives the steps for your stack.
+
+Browse site management commands with `ax front --help` and a group's `--help`.
+Commands take the same resource names as `ora front`. Pass a JSON body with
+`--file path.json` or `--file -` for stdin. Body flags override fields in a file.
+Use `ax front sites stream <site> --json` for newline-delimited events, or add
+`--watch` to site creation to follow its returned stream. Ctrl-C stops watching.
+`ORA_PLATFORM_URL` selects the platform API origin.
 
 ## audit
 
@@ -345,7 +388,7 @@ ax whoami     # show the account ax uses on Ora's front
 ax logout     # end the sign-in, on ora and on this machine
 ```
 
-`ax login` prints a link and a short code, opens the link in your browser, and waits while you sign in and approve. If ora's sign-in server stops answering for a moment while you do, ax waits a little longer and tries again. Pass `--no-browser` to only print the link, for example over SSH. Approve only a sign-in you started yourself. ax asks for what its commands use and nothing more: `ax.sets:read` + `ax.sets:write` for standalone runs and sets and `tunnels:write` + `tunnels:connect` for `--tunnel ora`, which creates, connects and deletes its tunnel and never lists one. ora never grants more than your role allows. A viewer, for example, can hand over read access only.
+`ax login` prints a link and a short code, opens the link in your browser, and waits while you sign in and approve. If ora's sign-in server stops answering for a moment while you do, ax waits a little longer and tries again. Pass `--no-browser` to only print the link, for example over SSH. Approve only a sign-in you started yourself. The approval covers `ax.sets:read` and `ax.sets:write` for runs and sets, `tunnels:write` and `tunnels:connect` for audit tunnels, and read/write access to Front sites, website connections, pages, agent access, requests, and actions, plus read access to agent traffic. You can also approve `front.transmitters:mint` to create a transmitter credential. Webhook signing keys require a separate permission outside `ax login`. ora never grants more than your role allows. A viewer, for example, can hand over read access only.
 
 The sign-in renews itself, and is stored in `~/.config/ax/session.json` (`$XDG_CONFIG_HOME/ax` when set, `%APPDATA%\ax` on Windows), readable by your account only. It lasts until you run `ax logout` or disconnect **ax** in ora under Settings › Connected apps. `ax logout` removes the file first and then ends the sign-in on ora, so nothing is left on disk even when ora can't be reached; it also removes a file this version of ax can't read. After that, ora refuses the next command, and a tunnel the sign-in opened closes within about half a minute. A sign-in is tied to its API address. If `ORA_PLATFORM_URL` points elsewhere, ax keeps the saved credential on this machine.
 
@@ -570,10 +613,10 @@ A `.env` in the working directory is read on startup — copy `.env.example` and
 |---|---|---|---|
 | `DO_NOT_TRACK` | CLI usage reporting | — | Set to `1` to omit the command usage header |
 | `ORA_API_URL` | audit, webmcp-audit, journey (free), skill, generate-files | `https://ora.ai` | Public API base (no auth); also the ingest base for `webmcp-audit` |
-| `ORA_PLATFORM_URL` | run, audit `--tunnel ora`, login, whoami, logout | `https://api.ora.ai` | Base URL for the authenticated API. `ax login` signs in at its `account.` host. `https://api.agentfront.sh`, the default before 0.12, serves the same API and still works with a key |
+| `ORA_PLATFORM_URL` | front, run, audit `--tunnel ora`, login, whoami, logout | `https://api.ora.ai` | Base URL for the authenticated API. `ax login` signs in at its `account.` host. `https://api.agentfront.sh`, the default before 0.12, serves the same API and still works with a key |
 | `ORA_TUNNEL` | audit | — (optional) | `ora` opens ora's own tunnel for a local target (same as `--tunnel ora`) |
 | `ORA_TUNNEL_CMD` | audit | — (optional) | Tunnel command for a local target (same as `--tunnel-cmd`); wins over `ORA_TUNNEL` |
-| `ORA_API_KEY` | run, audit `--tunnel ora`, whoami | — (or `ax login`) | API key from Ora's front (`ora_sk_…`); exchanged for a bearer token for a journey, the tunnel (which needs the `tunnels:write` + `tunnels:connect` scopes) and a set of journeys (`ax.sets:write` + `ax.sets:read`), and sent as itself to ora's `/auth/identity` by `whoami`, held to the same address rule. Used before a sign-in when both are there |
+| `ORA_API_KEY` | front, run, audit `--tunnel ora`, whoami | — (or `ax login`) | API key from Ora's front (`ora_sk_…`); exchanged for a bearer token for Front commands, a journey, the tunnel (which needs the `tunnels:write` + `tunnels:connect` scopes) and a set of journeys (`ax.sets:write` + `ax.sets:read`), and sent as itself to ora's `/auth/identity` by `whoami`, held to the same address rule. Used before a sign-in when both are there |
 | `ORA_SCAN_API_KEY` | audit, journey (free), webmcp-audit | — (optional) | ora-issued scan API key; lifts every scan rate limit (issued manually by ora). the free journey and webmcp-audit accept it as a partner-key fallback |
 | `ORA_PARTNER_API_KEY` | journey (free), webmcp-audit | — (optional) | ora-issued partner API key; unlocks a goal of your own and the 1000/24h keyed allowance on the free journey, and lifts webmcp-audit's daily limit |
 | `CHROME_PATH` | webmcp-audit | — (auto-detected) | The Chrome to launch, when yours is not in a standard location |

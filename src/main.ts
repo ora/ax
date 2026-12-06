@@ -16,6 +16,7 @@ import { skillCommand } from "./commands/skill";
 import { webmcpAuditCommand } from "./commands/webmcp-audit";
 import { whoamiCommand } from "./commands/whoami";
 import { loadLocalEnv } from "./env";
+import { frontCommand } from "./front/command";
 import { axCall, type NextStep, placeholder, printNext } from "./report/next-line";
 
 const NAME = "ax";
@@ -296,7 +297,7 @@ const login = defineCommand({
 	meta: {
 		name: "login",
 		description:
-			"Sign in to Ora's front through your browser, for a journey with a goal, a set of journeys and audit --tunnel ora (exit codes: 0 signed in, 2 address refused, 3 sign-in failed)",
+			"Sign in through your browser for Agent Front management, runs, sets and audit --tunnel ora (exit codes: 0 signed in, 2 address refused, 3 sign-in failed)",
 	},
 	args: {
 		"no-browser": {
@@ -469,10 +470,11 @@ function helpScreen(): string {
 		`    run set create ${d("<goal>... --levels")} ${d("A set of journeys: goals × agents × levels of help, run, graded and counted by ora (needs ax login)")}`,
 		`    run view ${d("<run-id>")}  ${d("Open a standalone run")}`,
 		`    run set list${d("|")}view${d("|")}cancel ${d("Your organization's sets: list them, follow one live (--watch), stop one")}`,
+		`    front                ${d("Manage Agent Front (ax login or ORA_API_KEY)")}`,
 		`    skill ${d("[name]")}        ${d("List, print, or install ora's agent skills")}`,
 		`    generate-files ${d("<domain>")} ${d("Draft a domain's agent files: ARD catalog, poppy.json, llms.txt, robots.txt edit, …")}`,
 		`    learn                ${d("Print the ax workflow from ora's skill")}`,
-		`    login                ${d("Sign in to Ora's front through your browser (for a goal, a set, and --tunnel ora)")}`,
+		`    login                ${d("Sign in through your browser for Agent Front, runs, sets and --tunnel ora")}`,
 		`    whoami               ${d("Show the account ax uses on Ora's front")}`,
 		`    logout               ${d("End that sign-in")}`,
 		"",
@@ -480,7 +482,7 @@ function helpScreen(): string {
 		`    ${oraSite()}`,
 		`      ${d("audit, webmcp-audit, journey, generate-files, skill, learn")}`,
 		`    ${oraPlatform()}`,
-		`      ${d("run, audit --tunnel ora, login, whoami, logout")}`,
+		`      ${d("front, run, audit --tunnel ora, login, whoami, logout")}`,
 		"",
 		`  ${d("Examples:")}`,
 		`    ${g} ${NAME} audit https://docs.example.com`,
@@ -492,6 +494,8 @@ function helpScreen(): string {
 		`    ${g} ${NAME} run "Find the API docs and how to authenticate" --domain stripe.com`,
 		`    ${g} ${NAME} run set create "Find how to create an issue from the API" --domain linear.app --agents claude-code,codex --levels --watch   ${d("# a set of journeys")}`,
 		`    ${g} ${NAME} run set list   ${d("# your organization's sets; then run set view <id>, run set cancel <id>")}`,
+		`    ${g} ${NAME} front sites create acme.com`,
+		`    ${g} ${NAME} front connect acme.com --method nextjs`,
 		`    ${g} ${NAME} generate-files example.com --out public`,
 		`    ${g} ${NAME} learn`,
 		"",
@@ -578,6 +582,7 @@ const root = defineCommand({
 		description: "Score any site's agent readiness — and watch real AI agents navigate it",
 	},
 	subCommands: {
+		front: frontCommand(),
 		audit,
 		"webmcp-audit": webmcpAudit,
 		"deep-journey": deepJourney,

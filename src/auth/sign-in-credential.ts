@@ -22,7 +22,7 @@ const SIGNED_OUT_HERE = "You signed out of ax on this machine. Run ax login.";
 const SIGN_IN_REFUSAL: RefusalWords = {
 	unauthorized: "your sign-in no longer works. Run ax login.",
 	forbidden: (scopes) =>
-		`your sign-in lacks the ${scopes} scopes, which a viewer cannot grant. Ask for a developer role, or use a platform key.`,
+		`Your sign-in lacks ${scopes}. Run ax login again and approve the required access. Your organization role determines which permissions you can grant.`,
 };
 
 export class SignInCredential implements PlatformCredential {
