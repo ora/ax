@@ -1,6 +1,11 @@
 import { platformBase } from "../api/platform-origins";
 import { type AxClient, createSetsClient } from "../api/sets";
-import { runIsLive, type StandaloneRun } from "../api/standalone";
+import {
+	runIsLive,
+	type StandaloneEvidence,
+	type StandaloneRequest,
+	type StandaloneRun,
+} from "../api/standalone";
 import { RUNS_FEATURE } from "../auth/platform-features";
 import { type PlatformCredentials, platformCredentials } from "../auth/resolve-credential";
 import { onInterrupt } from "../journey-set/interrupt";
@@ -21,6 +26,35 @@ export interface JourneyCommandInput {
 	agent?: string;
 	model?: string;
 	json: boolean;
+	/**
+	 * The request document (`ax run -f`) this run was built from, and the body it resolved to: sent as it is,
+	 * in place of the request the fields above make, and named in the calls a result or a failure suggests.
+	 */
+	document?: { file: string; request: StandaloneRequest };
+}
+
+/** The request the typed goal and flags make: only the fields given. */
+export function standaloneRequestOf(
+	input: Pick<JourneyCommandInput, "intent" | "domain" | "agent" | "model">,
+): StandaloneRequest {
+	return {
+		goal: input.intent,
+		...(input.domain !== undefined ? { site: input.domain } : {}),
+		...(input.agent ? { agent: input.agent } : {}),
+		...(input.model ? { model: input.model } : {}),
+	};
+}
+
+/** The same run again: the document it came from, or the goal and flags typed. */
+function sameRun(input: JourneyCommandInput): string[] {
+	if (input.document) return ["run", "-f", input.document.file];
+	return [
+		"run",
+		input.intent,
+		...(input.domain ? ["--domain", input.domain] : []),
+		...(input.agent ? [input.model ? "--harness" : "--agent", input.agent] : []),
+		...(input.model ? ["--model", input.model] : []),
+	];
 }
 
 /** A caller reading JSON keeps reading JSON on the next call. */
@@ -34,8 +68,9 @@ function resultNext(input: JourneyCommandInput): NextStep {
 			why: "the readiness audit: which checks explain what the agent hit",
 		};
 	}
+	const run = input.document ? ["run", "-f", input.document.file] : ["run", input.intent];
 	return {
-		call: axCall(["run", input.intent, "--domain", placeholder("domain"), ...jsonWords(input)]),
+		call: axCall([...run, "--domain", placeholder("domain"), ...jsonWords(input)]),
 		why: "name the site so the run can be traced back to it",
 	};
 }
@@ -48,14 +83,7 @@ function launchFailure(input: JourneyCommandInput, cause: unknown): CommandError
 	if (isRunLimitError(cause)) {
 		return { code: "LIMIT_EXCEEDED", message: cause.message, next: workspaceUsageStep() };
 	}
-	const retry = axCall([
-		"run",
-		input.intent,
-		...(input.domain ? ["--domain", input.domain] : []),
-		...(input.agent ? [input.model ? "--harness" : "--agent", input.agent] : []),
-		...(input.model ? ["--model", input.model] : []),
-		...jsonWords(input),
-	]);
+	const retry = axCall([...sameRun(input), ...jsonWords(input)]);
 	const otherwise = "with no goal, ax journey --domain <site> runs one of ora's curated tasks free";
 	return (
 		credentialFailure(cause, { retry, otherwise }) ?? {
@@ -87,12 +115,7 @@ export async function journeyCommand(
 	try {
 		const client =
 			input.makeClient?.(interrupt.signal) ?? defaultRunClient(interrupt.signal, deps.credentials);
-		const receipt = await client.createRun({
-			goal: input.intent,
-			...(input.domain !== undefined ? { site: input.domain } : {}),
-			...(input.agent ? { agent: input.agent } : {}),
-			...(input.model ? { model: input.model } : {}),
-		});
+		const receipt = await client.createRun(input.document?.request ?? standaloneRequestOf(input));
 		if (typeof receipt?.runId !== "string" || !receipt.runId.trim())
 			throw new Error("The launch response did not include a run ID.");
 		created = receipt;
@@ -137,11 +160,15 @@ function runViewStep(runId: string, json: boolean): NextStep {
 	};
 }
 
+/** How `ax run view` prints the run it read: the journey (or the document as served), or something else made of it. */
+export type RunPrinter = (evidence: StandaloneEvidence, json: boolean) => void;
+
 export async function viewRun(
 	runId: string,
 	json: boolean,
 	waitMinutes?: number,
 	makeClient?: (signal?: AbortSignal) => AxClient,
+	print: RunPrinter = printRun,
 ): Promise<number> {
 	const interrupt = onInterrupt();
 	try {
@@ -151,7 +178,7 @@ export async function viewRun(
 			waitMinutes !== undefined && runIsLive(run)
 				? await watchRun(client, run, { json, waitMinutes, interrupt: interrupt.signal })
 				: run;
-		printRun(evidence, json);
+		print(evidence, json);
 		return 0;
 	} catch (cause) {
 		if (interrupt.signal.aborted) return INTERRUPTED;

@@ -171,3 +171,44 @@ describe("renderList", () => {
 		);
 	});
 });
+
+describe("a set that compares variants", () => {
+	// Deltas from the real fixtures: the platform groups the rows by variants, and `levels` lists them.
+	const labels: Record<string, string> = {
+		need: "Without MCP",
+		brand: "Linear MCP",
+		exact: "Both MCPs",
+	};
+	const relabel = <T extends { key: string; label: string }>(level: T): T => ({
+		...level,
+		label: labels[level.key],
+	});
+
+	it("heads the report's rows Variant and labels each row from levels[].label", () => {
+		const set = { ...COMPLETE, groups: "variants" as const, levels: COMPLETE.levels.map(relabel) };
+		const text = renderReport(set);
+		expect(text).toMatch(/^ {2}Variant {2,}claude-code/m);
+		expect(text).toMatch(/^ {2}Without MCP {2,}/m);
+		// The gap line is the platform's own words, served as they are; no row is labelled by the old label.
+		expect(text).not.toMatch(/^ {2}Need only/m);
+	});
+
+	it("lists the variants in the preview, marking the baseline and naming what each sets up", () => {
+		const text = renderPreview({
+			...PREVIEW,
+			groups: "variants",
+			levels: [
+				{ key: "plain", label: "Without MCP", prompt: null },
+				{ key: "mcp", label: "Linear MCP", prompt: null },
+			],
+			variants: [
+				{ name: "plain", baseline: true },
+				{ name: "mcp", setup: { mcp: [{ name: "linear", url: "https://mcp.linear.app/mcp" }] } },
+			],
+		});
+		expect(text).toContain("  Variants:");
+		expect(text).toContain("    Without MCP   baseline");
+		expect(text).toContain("    Linear MCP    mcp");
+		expect(text).not.toContain("the goal as written");
+	});
+});

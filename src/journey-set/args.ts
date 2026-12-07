@@ -17,17 +17,18 @@ export interface SetFlags {
 }
 
 export type SetRequestResult = { request: SetRequest } | { problem: string };
+export type SetFieldsResult = { fields: Partial<SetRequest> } | { problem: string };
 
 /** A whole number of 1 or more, or undefined when the text is not one. */
 export function wholeNumber(text: string): number | undefined {
 	return /^[1-9]\d*$/.test(text.trim()) ? Number(text.trim()) : undefined;
 }
 
-export function setRequestOf(goals: readonly string[], flags: SetFlags): SetRequestResult {
-	const site = flags.domain?.trim();
-	if (!site) return { problem: "A set of journeys needs --domain: the site the agents work on" };
-	if (goals.length === 0)
-		return { problem: "A set of journeys needs at least one goal, in quotes" };
+/**
+ * The request fields the flags given name, and only those: what a set request is built from, and what
+ * overrides the same-named fields of a request document (`-f`).
+ */
+export function setFieldsOf(flags: SetFlags): SetFieldsResult {
 	if (flags.agent !== undefined && flags.agents !== undefined)
 		return { problem: "Choose one of --agent and --agents." };
 	if (flags.agent !== undefined && (!flags.agent.trim() || flags.agent.includes(",")))
@@ -45,10 +46,10 @@ export function setRequestOf(goals: readonly string[], flags: SetFlags): SetRequ
 		if (repeat === undefined)
 			return { problem: `--repeat takes a whole number of 1 or more, not "${flags.repeat}"` };
 	}
+	const site = flags.domain?.trim();
 	return {
-		request: {
-			site,
-			goals: [...goals],
+		fields: {
+			...(site ? { site } : {}),
 			...(agents ? { agents } : {}),
 			...(flags.levels ? { levels: true } : {}),
 			...(flags.brand?.trim() ? { brand: flags.brand.trim() } : {}),
@@ -57,4 +58,15 @@ export function setRequestOf(goals: readonly string[], flags: SetFlags): SetRequ
 			...(repeat !== undefined ? { repeat } : {}),
 		},
 	};
+}
+
+export function setRequestOf(goals: readonly string[], flags: SetFlags): SetRequestResult {
+	const site = flags.domain?.trim();
+	if (!site) return { problem: "A set of journeys needs --domain: the site the agents work on" };
+	if (goals.length === 0)
+		return { problem: "A set of journeys needs at least one goal, in quotes" };
+	const built = setFieldsOf(flags);
+	if ("problem" in built) return built;
+	// The same site again from the fields: spreading them after keeps site and goals first.
+	return { request: { site, goals: [...goals], ...built.fields } };
 }

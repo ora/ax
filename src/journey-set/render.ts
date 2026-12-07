@@ -1,5 +1,8 @@
+import type { SetGroups } from "../api/run-spec";
 import type { SetCell, SetDocument, SetList, SetPreview } from "../api/sets";
+import { setupParts } from "../run-file/setup-summary";
 import { plain } from "../ui/ansi";
+import { groupWordsOf } from "./groups";
 
 // The preview and the report as text. Every number printed is one the platform served; this
 // module chooses words, alignment and order, never a count or a rate (ax invariant 1). Text the
@@ -9,16 +12,35 @@ const pad = (value: string, width: number): string =>
 	value + " ".repeat(Math.max(0, width - value.length));
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
+type PreviewRow = SetPreview["levels"][number];
+
+/** What a level of help tells the agent. */
+const levelWords = (_preview: SetPreview, level: PreviewRow): string =>
+	level.prompt === null ? "the goal as written" : `the goal, then "${plain(level.prompt)}"`;
+
+/** What a variant changes: whether it is the baseline, and which parts of a setup it names. */
+function variantWords(preview: SetPreview, row: PreviewRow): string {
+	const variant = preview.variants?.find((each) => each.name === row.key);
+	const parts = [...(variant?.baseline ? ["baseline"] : []), ...setupParts(variant?.setup)];
+	return parts.length > 0 ? parts.join(", ") : "the set's own setup";
+}
+
+/** The words beside each row of the preview, by what the rows are (Strategy). */
+const ROW_WORDS: Readonly<Record<SetGroups, (preview: SetPreview, row: PreviewRow) => string>> = {
+	levels: levelWords,
+	variants: variantWords,
+};
+
 /** The preview a person reads before anything is launched. */
 export function renderPreview(preview: SetPreview): string {
 	const lines: string[] = [`${preview.site}: a set of journeys`];
 	for (const goal of preview.goals) lines.push(`  Goal ${goal.index}: ${plain(goal.text)}`);
 	if (preview.brand !== null) lines.push(`  Brand: ${plain(preview.brand)}`);
-	lines.push("  Levels:");
+	const groups = groupWordsOf(preview);
+	const rowWords = ROW_WORDS[groups.key];
+	lines.push(`  ${groups.headingMany}:`);
 	for (const level of preview.levels) {
-		lines.push(
-			`    ${pad(plain(level.label), 14)}${level.prompt === null ? "the goal as written" : `the goal, then "${plain(level.prompt)}"`}`,
-		);
+		lines.push(`    ${pad(plain(level.label), 14)}${rowWords(preview, level)}`);
 	}
 	for (const skipped of preview.skippedLevels) {
 		lines.push(`  ${skipped.goal === null ? "" : `Goal ${skipped.goal}: `}${plain(skipped.note)}`);
@@ -101,13 +123,15 @@ export function renderReport(set: SetDocument, options: { cells?: boolean } = {}
 	const over = set.state === "complete" || set.state === "stopped" || set.state === "failed";
 	const labelOf = (key: string): string =>
 		plain(set.levels.find((level) => level.key === key)?.label ?? key);
-	const labelWidth = Math.max(5, ...set.levels.map((level) => plain(level.label).length)) + 2;
+	const heading = groupWordsOf(set).heading;
+	const labelWidth =
+		Math.max(heading.length, ...set.levels.map((level) => plain(level.label).length)) + 2;
 	const agentWidth = Math.max(14, ...set.agents.map((agent) => plain(agent).length)) + 2;
 	for (const goal of options.cells === false ? [] : set.goals) {
 		lines.push(
 			"",
 			`Goal ${goal.index}: ${plain(goal.text)}`,
-			`  ${pad("Level", labelWidth)}${set.agents.map((agent) => pad(plain(agent), agentWidth)).join("")}`.trimEnd(),
+			`  ${pad(heading, labelWidth)}${set.agents.map((agent) => pad(plain(agent), agentWidth)).join("")}`.trimEnd(),
 		);
 		for (const level of goal.levels) {
 			const cells = set.agents.map((agent) =>

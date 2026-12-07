@@ -399,8 +399,9 @@ The sign-in renews itself, and is stored in `~/.config/ax/session.json` (`$XDG_C
 ### Standalone run
 
 ```
-ax run "<goal>" [--domain d] [--agent <harness[/model]>] [--json]
-ax run view <run-id> [--watch] [--wait <minutes>] [--json]
+ax run "<goal>" [--domain d] [--agent <harness[/model]>] [--print-body] [--json]
+ax run -f <run.yaml|-> ["<goal>"] [--domain d] [--agent <harness[/model]>] [--print-body] [--json]
+ax run view <run-id> [--watch] [--wait <minutes>] [--json] [--spec]
 ```
 
 ```
@@ -415,7 +416,10 @@ With `--json`, the saved document contains both the compact `trajectory` used to
 |---|---|
 | `--domain <d>` | Optional target site. Claude Code and Codex receive it as a prompt hint. For `claude-consumer` and `chatgpt-consumer`, name the site in your goal to ensure the agent sees it. |
 | `--agent <id>` | One agent as `harness` or `harness/model`, for example `codex/gpt-5.4-mini`. Omit to use the plan default. |
+| `-f <file>` | A [request document](#request-documents) (YAML or JSON, `-` for stdin): the goal, site, agent, params and setup. The goal typed and the flags above override its fields. |
+| `--print-body` | Print the request body ax would send (the document's local references resolved) and send nothing. |
 | `--json` | The saved run document, including the trajectory, transcript, execution state, usage and Studio report link when enabled. |
+| `--spec` (`ax run view`) | Print the run as the request document that starts it again: `version`, `goal`, `site`, `agent` (`harness/model`), `params` and `setup`. |
 
 Existing standalone commands using `--harness` or `--model` still work. For a set, use `--agent` for one selection or `--agents` for a comma-separated list.
 
@@ -443,7 +447,8 @@ A set runs each goal on every selected agent. `--domain` is required and identif
 ```
 ax run set create "<goal>" ["<goal>" ...] --domain <site> [--agents <harness[/model]>,...]
                   [--levels] [--brand <b>] [--docs <url>] [--exact <url>] [--repeat N]
-                  [--yes] [--watch] [--wait <minutes>] [--json]
+                  [--yes] [--watch] [--wait <minutes>] [--print-body] [--json]
+ax run set create -f <set.yaml|-> ["<goal>" ...] [the same flags]
 ax run set view <id> [--watch] [--wait <minutes>] [--json]
 ax run set list [--json]
 ax run set agents [--json]
@@ -606,6 +611,83 @@ Set exit codes: `0` a report was printed, or you answered no · `2` usage, or th
 #### Setup for sets
 
 Sets use the same sign-in or API key as standalone runs. A key with only `runs:read` can list and view sets.
+
+### Request documents
+
+A run or a set can be written down as a document and started from it. The document **is** the request body that `POST /studio/v1/runs` or `POST /studio/v1/sets` takes, in YAML (`.yaml`, `.yml`) or JSON (`.json`); for stdin (`-f -`) or another extension ax tries JSON, then YAML. Beyond what the flags can say, it carries the agent's `params` and a `setup` prepared before the agent starts, and a set can compare 2 to 4 `variants` of that setup instead of levels of help.
+
+```
+ax run init [path] [--set]                 # write a commented starter run.yaml (or set.yaml)
+ax run validate -f <file|-> [--set] [--json]   # ora checks it; nothing is started
+ax run -f run.yaml                         # start the run
+ax run set create -f set.yaml              # preview the set, ask, launch
+ax run schema [--set]                      # the JSON Schema of the document, as ora serves it
+ax run view <run-id> --spec > again.yaml   # a past run, as the document that starts it again
+```
+
+```yaml
+# yaml-language-server: $schema=https://api.ora.ai/studio/v1/schemas/run.json
+version: 1
+goal: Find how to create an issue from the API, then create one in the Onboarding team
+site: linear.app
+agent: claude-code
+params:
+  reasoningEffort: medium
+setup:
+  secrets:                     # environment variable -> the NAME of a secret in your organization
+    LINEAR_API_KEY: linear-api-key
+  repo:
+    url: https://github.com/acme/linear-scripts
+    ref: main                  # pinned to its commit before sending (see below)
+  script:
+    file: ./setup.sh           # read from beside this document and sent as `run`
+    timeout: 120
+  packages:
+    npm: ["@linear/sdk@58.1.0"]
+  mcp:
+    - name: linear
+      url: https://mcp.linear.app/mcp
+      headers:
+        Authorization: Bearer ${LINEAR_API_KEY}
+  skills: [issue-triage]       # builtin:<id>, a skill of your organization, custom:<id> or git:<id>
+  env: [LINEAR_API_KEY]        # secrets the agent itself can read
+```
+
+The first line points editors that speak the YAML language server at the schema, so fields complete and are checked as you type. Secrets are always named, never written out: ora reads their values from your organization. Which `params` and setup parts an agent takes is in `ax run set agents --json` (`capabilities`).
+
+- **Flags override the document.** `--domain` replaces `site`, `--agent` replaces `agent` (a set's `agents`), and `--agents`, `--model`, `--levels`, `--brand`, `--docs`, `--exact` and `--repeat` replace their fields. A goal typed replaces `goal`; goals typed replace a set's `goals`. ax checks only which command a document is for: one with `goals`, `variants` or a list of `agents` is a set, and `ax run` refuses it (exit `2`, naming `ax run set create -f <file>`); one with `goal` is a single run, and the set command refuses it. Every other field is ora's to accept or refuse.
+- **Local references are resolved before sending.** `setup.script.file` (and a variant's) is read relative to the document (the working directory for stdin) and sent as `run`, its `runtime` taken from the extension when the document names none (`.sh`/`.bash` bash, `.js`/`.mjs`/`.cjs` javascript, `.py` python, anything else bash); giving both `file` and `run` is a usage error. A `setup.repo.ref` that is a branch or tag rather than a full commit is pinned to its commit with your own git (`git ls-remote`, no prompt, 15 s), which is what lets a private repository's branch work: ora never reads a secret's value, so it cannot list a private repository's refs. When git is missing or cannot read the repository, the ref is sent as written and ora resolves a public repository itself. A skill naming a local folder (`./`, `../`, `/`, `~/`) is refused: uploading local skill folders is not supported yet, so create the skill in Studio and name it.
+- **`--print-body`** prints the resolved body on stdout and sends nothing: what `ax run -f` or `ax run set create -f` would send, flags included.
+- **`ax run validate`** sends the document to `POST /studio/v1/runs/preview` or `POST /studio/v1/sets/preview` (by its shape, or `--set`) and prints what ora made of it: the agent a bare harness means, the setup, ora's notes and, for a set, the planned run count. `--json` prints ora's answer as served. Exit `0` ora accepts it · `2` ora refuses it (400/422, its reasons printed), the document cannot be read, or a set would start more runs than a set may · `3` any other API failure.
+- **`ax run init`** never overwrites a file (exit `2`). **`ax run schema`** prints the schema from `${ORA_PLATFORM_URL}/studio/v1/schemas/run.json` (or `set.json`), which needs no sign-in; exit `3` when it cannot be fetched.
+
+A set document groups its rows by variants when it has them: each variant runs every goal with every agent, and a variant's own `setup` (and `agents`, when it names them) is what sets it apart. ora's preview and report then list the variants where they list levels; ax heads the rows *Variant* and labels them with each variant's `label`.
+
+```yaml
+# yaml-language-server: $schema=https://api.ora.ai/studio/v1/schemas/set.json
+version: 1
+site: linear.app
+goals:
+  - Find how to create an issue from the API
+agents:
+  - claude-code
+  - agent: codex
+    params: { reasoningEffort: high }
+repeat: 2
+setup:
+  secrets: { LINEAR_API_KEY: linear-api-key }
+variants:
+  - name: plain
+    label: Without MCP
+    baseline: true
+  - name: mcp
+    label: Linear MCP
+    setup:
+      mcp:
+        - name: linear
+          url: https://mcp.linear.app/mcp
+          headers: { Authorization: "Bearer ${LINEAR_API_KEY}" }
+```
 
 ## Environment variables
 

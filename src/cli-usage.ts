@@ -10,8 +10,9 @@ const commandsFor = {
 	webmcp: ["webmcp-audit"],
 	identity: ["login", "whoami"],
 	runCreate: ["run"],
+	runPreview: ["run-validate"],
 	runView: ["run-view"],
-	setPreview: ["run-set-create"],
+	setPreview: ["run-set-create", "run-validate"],
 	setCreate: ["run-set-create"],
 	setList: ["run-set-list"],
 	setAgents: ["run-set-agents"],
@@ -35,7 +36,8 @@ export function withCliUsage<T>(
 	const [name, subcommand, action] = args;
 	let candidate = name;
 	if (name === "run" && subcommand === "set") candidate = `run-set-${action}`;
-	else if (name === "run" && subcommand === "view") candidate = "run-view";
+	else if (name === "run" && (subcommand === "view" || subcommand === "validate"))
+		candidate = `run-${subcommand}`;
 	const command = knownCommands.find((known) => known === candidate);
 	if (!command || !/^\d+\.\d+\.\d+$/.test(version)) return run();
 

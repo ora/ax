@@ -7,6 +7,7 @@ const pc = picocolors.createColors(true);
 import type { SetDocument } from "../api/sets";
 import { plain, SPINNER_FRAMES } from "../ui/ansi";
 import { rowLabelsOf } from "./agent-labels";
+import { groupWordsOf } from "./groups";
 import { lineOf, pad, type Segment, type Tint } from "./segments";
 import { boxSegments, boxStatesOf, legendSegments, rowDone, rowSummary } from "./set-boxes";
 
@@ -99,6 +100,7 @@ export function liveSetLines(set: SetDocument, options: LiveViewOptions): string
 		line([{ text: `    ${pad(label, 9)}`, tint: pc.dim }, { text: value }]);
 
 	// The header: what was asked.
+	const groups = groupWordsOf(set);
 	const site = plain(set.site);
 	const shortId = plain(set.setId).slice(0, 8);
 	const left = `  ◆ ${site} · a set of journeys`;
@@ -114,12 +116,12 @@ export function liveSetLines(set: SetDocument, options: LiveViewOptions): string
 		set.goals.length === 1
 			? field("Goal", plain(set.goals[0].text))
 			: field("Goals", String(set.goals.length)),
-		field("Levels", set.levels.map((level) => plain(level.label)).join(" › ")),
+		field(groups.headingMany, set.levels.map((level) => plain(level.label)).join(" › ")),
 		...(set.brand !== null ? [field("Brand", plain(set.brand))] : []),
 		field("Agents", set.agents.map(plain).join(" · ")),
 		field(
 			"Runs",
-			`${set.runs.planned} · ${set.repeat} ${set.repeat === 1 ? "repeat" : "repeats"} of each goal, level and agent`,
+			`${set.runs.planned} · ${set.repeat} ${set.repeat === 1 ? "repeat" : "repeats"} of each goal, ${groups.one} and agent`,
 		),
 	];
 
