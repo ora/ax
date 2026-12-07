@@ -21,7 +21,7 @@ export function launchHistory(kind: "run" | "set", json: boolean): NextStep {
 	return {
 		call: "Open the run history in your Studio workspace",
 		why:
-			"the run may have started. Find the goal and submission time (GET /studio/v1/runs?view=evaluations), then use " +
+			"the run may have started. Find the goal and submission time (GET /studio/v1/runs), then use " +
 			axCall(["run", "view", placeholder("run-id"), ...output]),
 	};
 }

@@ -185,7 +185,7 @@ describe("a standalone evaluation on Ora's front", () => {
 			.mocked(console.error)
 			.mock.calls.map(([line]) => String(line))
 			.find((line) => line.startsWith("Next:"));
-		expect(next).toContain("GET /studio/v1/runs?view=evaluations");
+		expect(next).toContain("GET /studio/v1/runs");
 		expect(next).toContain("ax run view <run-id>");
 		expect(next).not.toContain(input.intent);
 	});
