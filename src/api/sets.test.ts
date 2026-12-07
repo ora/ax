@@ -114,11 +114,11 @@ describe("createSetsClient", () => {
 		await client.list();
 		await client.cancel("s1");
 		expect(requests.map((r) => `${r.method} ${r.url.slice(BASE.length)}`)).toEqual([
-			"POST /ax/v1/sets/preview",
-			"POST /ax/v1/sets",
-			"GET /ax/v1/sets/s%201",
-			"GET /ax/v1/sets",
-			"POST /ax/v1/sets/s1/cancel",
+			"POST /studio/v1/sets/preview",
+			"POST /studio/v1/sets",
+			"GET /studio/v1/sets/s%201",
+			"GET /studio/v1/sets",
+			"POST /studio/v1/sets/s1/cancel",
 		]);
 		expect(JSON.parse(requests[0].body ?? "")).toEqual(request);
 		expect(new Set(requests.map((r) => r.authorization))).toEqual(new Set(["Bearer bearer-1"]));
@@ -141,6 +141,41 @@ describe("createSetsClient", () => {
 	it.each([403, 502])("does not retry an ambiguous create after %i", async (status) => {
 		const { client, requests } = clientOver([{ status, body: { code: "UPSTREAM_FAILURE" } }]);
 		await expect(client.createRun({ goal: "Find pricing" })).rejects.toMatchObject({ status });
+		expect(requests).toHaveLength(1);
+	});
+
+	it("uses the legacy agent catalog only after a denial naming the canonical grant", async () => {
+		const { client, requests } = clientOver([
+			{ status: 403, body: { code: "INSUFFICIENT_SCOPE", details: { missing: ["sets:read"] } } },
+			{ status: 200, body: { agents: [] } },
+		]);
+		expect(await client.agents()).toEqual({ agents: [] });
+		expect(requests.map((r) => new URL(r.url).pathname)).toEqual([
+			"/studio/v1/sets/agents",
+			"/ax/v1/agents",
+		]);
+	});
+
+	it("reports the Studio grant when neither route admits the credential", async () => {
+		const denied = (scope: string) => ({
+			status: 403,
+			body: { code: "INSUFFICIENT_SCOPE", details: { missing: [scope] } },
+		});
+		const { client, requests } = clientOver([denied("sets:read"), denied("ax.sets:read")]);
+		await expect(client.list()).rejects.toMatchObject({
+			status: 403,
+			payload: denied("sets:read").body,
+		});
+		expect(requests).toHaveLength(2);
+	});
+
+	it.each([403, 502])("never repeats a set launch after an unrelated %i", async (status) => {
+		const { client, requests } = clientOver([
+			{ status, body: { code: "INSUFFICIENT_SCOPE", details: { missing: ["secrets:bind"] } } },
+		]);
+		await expect(
+			client.create({ site: "example.com", goals: ["Find pricing"] }),
+		).rejects.toMatchObject({ status });
 		expect(requests).toHaveLength(1);
 	});
 
@@ -287,7 +322,9 @@ describe("createSetsClient", () => {
 		const states: string[] = [];
 		await client.follow("s 1", (set) => states.push(set.state), new AbortController().signal);
 		expect(states).toEqual(["running", "complete"]);
-		expect(seen).toEqual([{ url: `${BASE}/ax/v1/sets/s%201/stream`, accept: "text/event-stream" }]);
+		expect(seen).toEqual([
+			{ url: `${BASE}/studio/v1/sets/s%201/stream`, accept: "text/event-stream" },
+		]);
 	});
 
 	it("a stream that cannot be opened rejects with the platform's status, so the caller can read instead", async () => {

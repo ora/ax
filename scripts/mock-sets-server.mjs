@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Tiny local stand-in for ora's sets API (`/ax/v1`), for manual CLI testing of a set of
+// Tiny local stand-in for ora's sets API (`/studio/v1`), for manual CLI testing of a set of
 // journeys without an ora account and without starting real agent runs:
 //
 //   node scripts/mock-sets-server.mjs [port] [mode]      # default 8798
@@ -8,11 +8,11 @@
 //
 // Serves:
 //   POST /auth/token                 the key exchange (any key is accepted)
-//   POST /ax/v1/sets/preview         the plan of a set; nothing is created
-//   POST /ax/v1/sets                 a set, just created
-//   GET  /ax/v1/sets                 the organization's sets
-//   GET  /ax/v1/sets/:id             the set: running on the first read, complete after it
-//   POST /ax/v1/sets/:id/cancel      { setId, cancelled: true }
+//   POST /studio/v1/sets/preview         the plan of a set; nothing is created
+//   POST /studio/v1/sets                 a set, just created
+//   GET  /studio/v1/sets                 the organization's sets
+//   GET  /studio/v1/sets/:id             the set: running on the first read, complete after it
+//   POST /studio/v1/sets/:id/cancel      { setId, cancelled: true }
 //
 // The set bodies are checked-in captures of the real platform's answers
 // (src/journey-set/__fixtures__/), served untouched; the cancel and refusal bodies are the
@@ -70,17 +70,18 @@ const server = createServer((req, res) => {
 	const route = `${req.method} ${pathname}`;
 
 	if (route === "POST /auth/token") return send(res, 200, { token: "mock-bearer" });
-	if (!pathname.startsWith("/ax/v1/")) return send(res, 404, { error: "not found" });
+	if (!pathname.startsWith("/studio/v1/")) return send(res, 404, { error: "not found" });
 	if (REFUSALS[MODE]) return send(res, ...REFUSALS[MODE]);
 
-	if (route === "POST /ax/v1/sets/preview") {
+	if (route === "POST /studio/v1/sets/preview") {
 		const preview = fixture("preview");
 		if (MODE === "over") preview.runs = { ...preview.runs, left: 3, fits: false };
 		return send(res, 200, preview);
 	}
-	if (route === "POST /ax/v1/sets") return send(res, 201, fixture("set-created"));
-	if (route === "GET /ax/v1/sets") return send(res, 200, fixture("list"));
-	if (req.method === "GET" && pathname.startsWith("/ax/v1/sets/")) {
+	if (route === "POST /studio/v1/sets") return send(res, 201, fixture("set-created"));
+	if (route === "GET /studio/v1/sets/agents") return send(res, 200, { agents: [] });
+	if (route === "GET /studio/v1/sets") return send(res, 200, fixture("list"));
+	if (req.method === "GET" && pathname.startsWith("/studio/v1/sets/")) {
 		reads += 1;
 		return send(res, 200, fixture(reads === 1 ? "set-running" : "set-complete"));
 	}

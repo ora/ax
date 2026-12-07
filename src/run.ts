@@ -6,6 +6,7 @@ import { dispatch, UsageError } from "./commands/dispatch";
 import { journeyCommand, viewRun } from "./commands/journey";
 import {
 	DEFAULT_WAIT_MINUTES,
+	journeySetAgents,
 	journeySetCancel,
 	journeySetList,
 	journeySetRun,
@@ -68,6 +69,10 @@ async function dispatchRun(rawArgs: string[], connection?: RunConnection): Promi
 					json: Boolean(values.json),
 				});
 			}
+			case "agents": {
+				const { values } = parseArgs({ args, options: output });
+				return journeySetAgents({ ...client, json: Boolean(values.json) });
+			}
 			case "list": {
 				const { values } = parseArgs({ args, options: output });
 				return journeySetList({ ...client, json: Boolean(values.json) });
@@ -99,7 +104,9 @@ async function dispatchRun(rawArgs: string[], connection?: RunConnection): Promi
 				return journeySetCancel({ ...client, id: positionals[0], json: Boolean(values.json) });
 			}
 			default:
-				throw new UsageError(`Use ${runExecutable()} run set create, list, view or cancel.`);
+				throw new UsageError(
+					`Use ${runExecutable()} run set create, list, view, cancel or agents.`,
+				);
 		}
 	}
 	if (command === "view") {
@@ -154,6 +161,7 @@ export const runUsage = (bin = "ax") =>
 		"           [--levels] [--brand <name>] [--docs <url>] [--exact <url>] [--repeat <n>]",
 		"           [--yes] [--watch] [--wait <minutes>] [--json]",
 		"ax run set list [--json]",
+		"ax run set agents [--json]",
 		"ax run set view <set-id> [--watch] [--wait <minutes>] [--json]",
 		"ax run set cancel <set-id> [--json]",
 		"",

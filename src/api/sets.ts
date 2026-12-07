@@ -9,7 +9,7 @@ import type {
 	StandaloneRun,
 } from "./standalone";
 
-// Client for ora's sets API (`/ax/v1`): the backend of a set of journeys. The platform plans,
+// Client for ora's sets API (`/studio/v1`): the backend of a set of journeys. The platform plans,
 // runs, grades and counts a set; this client asks and hands the answer over. It holds no state
 // and derives nothing: every method returns the JSON the platform served, untouched, which is
 // also what `--json` prints (ax invariants 1 and 4).
@@ -33,7 +33,7 @@ export interface SkippedLevel {
 	note: string;
 }
 
-/** `POST /ax/v1/sets/preview`: what the set is and what it would start. Nothing is created. */
+/** `POST /studio/v1/sets/preview`: what the set is and what it would start. Nothing is created. */
 export interface SetPreview {
 	site: string;
 	brand: string | null;
@@ -104,7 +104,7 @@ export interface SetBreakdown {
 	} | null;
 }
 
-/** `GET /ax/v1/sets/{id}` and the answer of create: the set and its report as it stands. */
+/** `GET /studio/v1/sets/{id}` and the answer of create: the set and its report as it stands. */
 export interface SetDocument {
 	setId: string;
 	site: string;
@@ -140,14 +140,19 @@ export interface SetList {
 	}[];
 }
 
+export interface SetAgents {
+	agents: { id: string; harness: string; model: string; default: boolean }[];
+}
+
 export interface SetsClient {
+	agents(): Promise<SetAgents>;
 	preview(request: SetRequest): Promise<SetPreview>;
 	create(request: SetRequest): Promise<SetDocument>;
 	get(id: string): Promise<SetDocument>;
 	list(): Promise<SetList>;
 	cancel(id: string): Promise<unknown>;
 	/**
-	 * Follow a set live (`GET /ax/v1/sets/{id}/stream`, server-sent events): `onSet` gets each
+	 * Follow a set live (`GET /studio/v1/sets/{id}/stream`, server-sent events): `onSet` gets each
 	 * document the platform sends, the set's whole state every time. Resolves when the platform ends
 	 * the stream (it does once the set is over), rejects when it cannot be opened.
 	 */
@@ -171,6 +176,22 @@ function missingScopes(body: unknown): string | undefined {
 	if (!Array.isArray(missing)) return undefined;
 	const scopes = missing.filter((scope): scope is string => typeof scope === "string");
 	return scopes.length === 0 ? undefined : scopes.join(" + ");
+}
+
+/** Only the scope guard's explicit pre-handler denial may select the compatibility route. */
+async function deniedScope(response: Response, scope: string): Promise<boolean> {
+	if (response.status !== 403) return false;
+	const denial = await response
+		.clone()
+		.json()
+		.catch(() => null);
+	return (
+		typeof denial === "object" &&
+		denial !== null &&
+		"code" in denial &&
+		denial.code === "INSUFFICIENT_SCOPE" &&
+		missingScopes(denial) === scope
+	);
 }
 
 /**
@@ -229,10 +250,11 @@ export function createSetsClient(options: SetsClientOptions): AxClient {
 		method: string,
 		fetchAt: (url: string, token: string) => Promise<Response>,
 	) => {
-		const singleRun = path.startsWith("/runs");
-		const canonical = base + (singleRun ? "/studio/v1" : "/ax/v1") + path;
-		const legacy = `${base}/ax/v1${path.replace(/(\/runs\/[^/]+)\/events$/, "$1/stream")}`;
-		const scope = method === "GET" ? "runs:read" : "runs:write";
+		const canonical = `${base}/studio/v1${path}`;
+		const legacyPath =
+			path === "/sets/agents" ? "/agents" : path.replace(/(\/runs\/[^/]+)\/events$/, "$1/stream");
+		const scope =
+			(path.startsWith("/runs") ? "runs:" : "sets:") + (method === "GET" ? "read" : "write");
 		async function request(url: string) {
 			let response = await fetchAt(url, await credential.bearer());
 			if (response.status === 401) {
@@ -242,21 +264,15 @@ export function createSetsClient(options: SetsClientOptions): AxClient {
 			return response;
 		}
 		const response = await request(canonical);
-		if (!singleRun || response.status !== 403) return response;
-		const denial = await response
-			.clone()
-			.json()
-			.catch(() => null);
-		if (
-			!denial ||
-			typeof denial !== "object" ||
-			!("code" in denial) ||
-			denial.code !== "INSUFFICIENT_SCOPE" ||
-			missingScopes(denial) !== scope
-		)
+		if (!(await deniedScope(response, scope))) return response;
+		const fallback = await request(`${base}/ax/v1${legacyPath}`);
+		// A caller with neither grant needs the current permission named by Studio.
+		if (await deniedScope(fallback, method === "GET" ? "ax.sets:read" : "ax.sets:write")) {
+			await fallback.body?.cancel();
 			return response;
+		}
 		await response.body?.cancel();
-		return request(legacy);
+		return fallback;
 	};
 
 	const call = async <T>(
@@ -361,6 +377,7 @@ export function createSetsClient(options: SetsClientOptions): AxClient {
 				},
 				signal,
 			),
+		agents: () => call("setAgents", "GET", "/sets/agents"),
 		preview: (request) => call("setPreview", "POST", "/sets/preview", request),
 		create: (request) => call("setCreate", "POST", "/sets", request),
 		get: (id) => call("setView", "GET", `/sets/${encodeURIComponent(id)}`),

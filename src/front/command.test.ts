@@ -154,7 +154,7 @@ it("uses one ordinary login for site creation, request management, transmitter m
 			"front.sites:write",
 			"front.requests:write",
 			"front.transmitters:mint",
-			"ax.sets:read",
+			"sets:read",
 		]),
 	);
 
@@ -182,7 +182,7 @@ it("uses one ordinary login for site creation, request management, transmitter m
 		["/studio/v1/front/sites", "Bearer access-1"],
 		["/studio/v1/front/sites/acme.com/connection/credentials", "Bearer access-1"],
 		["/studio/v1/front/sites/acme.com/requests/r1", "Bearer access-1"],
-		["/ax/v1/sets", "Bearer access-1"],
+		["/studio/v1/sets", "Bearer access-1"],
 		["/auth/token", "Bearer test-key"],
 		["/studio/v1/front/sites", "Bearer traded-token"],
 	]);

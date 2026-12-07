@@ -39,6 +39,7 @@ function fakeClient(over: Partial<SetsClient> = {}) {
 		return answer;
 	};
 	const client: SetsClient = {
+		agents: async () => noted("agents", undefined, { agents: [] }),
 		preview: async (request: SetRequest) => noted("preview", request, PREVIEW),
 		create: async (request: SetRequest) => noted("create", request, CREATED),
 		get: async (id: string) => noted("get", id, gets.shift() ?? COMPLETE),
@@ -629,7 +630,7 @@ describe("with no credential at all", () => {
 		expect(await journeySetList({ json: false, credentials: none() })).toBe(EXIT.USAGE);
 		expect(stderr).toContain("ax login");
 		expect(stderr).toContain("ORA_API_KEY");
-		expect(stderr).toContain("ax.sets:read + ax.sets:write");
+		expect(stderr).toContain("sets:read + sets:write");
 	});
 
 	it("so is starting a set: nothing is previewed", async () => {

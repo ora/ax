@@ -388,7 +388,7 @@ ax whoami     # show the account ax uses on Ora's front
 ax logout     # end the sign-in, on ora and on this machine
 ```
 
-`ax login` prints a link and a short code, opens the link in your browser, and waits while you sign in and approve. If ora's sign-in server stops answering for a moment while you do, ax waits a little longer and tries again. Pass `--no-browser` to only print the link, for example over SSH. Approve only a sign-in you started yourself. The approval covers `runs:read` and `runs:write` for runs, `ax.sets:read` and `ax.sets:write` for sets, `tunnels:write` and `tunnels:connect` for audit tunnels, and read/write access to Front sites, website connections, pages, agent access, requests, and actions, plus read access to agent traffic. You can also approve `front.transmitters:mint` to create a transmitter credential. Webhook signing keys require a separate permission outside `ax login`. ora never grants more than your role allows. A viewer, for example, can hand over read access only.
+`ax login` prints a link and a short code, opens the link in your browser, and waits while you sign in and approve. If ora's sign-in server stops answering for a moment while you do, ax waits a little longer and tries again. Pass `--no-browser` to only print the link, for example over SSH. Approve only a sign-in you started yourself. The approval covers `runs:read` and `runs:write` for runs, `sets:read` and `sets:write` for sets, `tunnels:write` and `tunnels:connect` for audit tunnels, and read/write access to Front sites, website connections, pages, agent access, requests, and actions, plus read access to agent traffic. You can also approve `front.transmitters:mint` to create a transmitter credential. Webhook signing keys require a separate permission outside `ax login`. ora never grants more than your role allows. A viewer, for example, can hand over read access only.
 
 The sign-in renews itself, and is stored in `~/.config/ax/session.json` (`$XDG_CONFIG_HOME/ax` when set, `%APPDATA%\ax` on Windows), readable by your account only. It lasts until you run `ax logout` or disconnect **ax** in ora under Settings › Connected apps. `ax logout` removes the file first and then ends the sign-in on ora, so nothing is left on disk even when ora can't be reached; it also removes a file this version of ax can't read. After that, ora refuses the next command, and a tunnel the sign-in opened closes within about half a minute. A sign-in is tied to its API address. If `ORA_PLATFORM_URL` points elsewhere, ax keeps the saved credential on this machine.
 
@@ -444,6 +444,7 @@ ax run set create "<goal>" ["<goal>" ...] --domain <site> [--agents <harness[/mo
                   [--yes] [--watch] [--wait <minutes>] [--json]
 ax run set view <id> [--watch] [--wait <minutes>] [--json]
 ax run set list [--json]
+ax run set agents [--json]
 ax run set cancel <id> [--json]
 ```
 
@@ -593,6 +594,7 @@ Off a terminal (CI, a pipe, a file) `--watch` prints a line each time something 
 | `--json` | The set exactly as the API returned it, on stdout; the preview and progress stay on stderr |
 | `ax run set view <id>` | Print a set by ID. Add `--wait` to follow it until it finishes |
 | `ax run set list` | Your organization's sets, newest first |
+| `ax run set agents` | The agents your plan offers, including the default |
 | `ax run set cancel <id>` | Stop the runs still going. Runs that already finished keep their results; the set then reads `stopped`, and a cell whose runs were stopped reads `no grade`. A set with no run still going is left as it is: ax prints what ora says about it and exits `0` |
 
 Runs continue on Ora's front after you stop watching. Ctrl-C stops watching, prints the set as it stands and exits `130`; `ax run set view <id>` picks it up again.
@@ -601,7 +603,7 @@ Set exit codes: `0` a report was printed, or you answered no · `2` usage, or th
 
 #### Setup for sets
 
-Sets use the same sign-in or API key as standalone runs. A key with only `ax.sets:read` can list and view sets.
+Sets use the same sign-in or API key as standalone runs. A key with only `sets:read` can list and view sets.
 
 ## Environment variables
 
@@ -616,7 +618,7 @@ A `.env` in the working directory is read on startup — copy `.env.example` and
 | `ORA_PLATFORM_URL` | front, run, audit `--tunnel ora`, login, whoami, logout | `https://api.ora.ai` | Base URL for the authenticated API. `ax login` signs in at its `account.` host. `https://api.agentfront.sh`, the default before 0.12, serves the same API and still works with a key |
 | `ORA_TUNNEL` | audit | — (optional) | `ora` opens ora's own tunnel for a local target (same as `--tunnel ora`) |
 | `ORA_TUNNEL_CMD` | audit | — (optional) | Tunnel command for a local target (same as `--tunnel-cmd`); wins over `ORA_TUNNEL` |
-| `ORA_API_KEY` | front, run, audit `--tunnel ora`, whoami | — (or `ax login`) | API key from Ora's front (`ora_sk_…`); exchanged for a bearer token for Front commands, a journey, the tunnel (which needs the `tunnels:write` + `tunnels:connect` scopes) and a set of journeys (`ax.sets:write` + `ax.sets:read`), and sent as itself to ora's `/auth/identity` by `whoami`, held to the same address rule. Used before a sign-in when both are there |
+| `ORA_API_KEY` | front, run, audit `--tunnel ora`, whoami | — (or `ax login`) | API key from Ora's front (`ora_sk_…`); exchanged for a bearer token for Front commands, a journey, the tunnel (which needs the `tunnels:write` + `tunnels:connect` scopes) and a set of journeys (`sets:write` + `sets:read`), and sent as itself to ora's `/auth/identity` by `whoami`, held to the same address rule. Used before a sign-in when both are there |
 | `ORA_SCAN_API_KEY` | audit, journey (free), webmcp-audit | — (optional) | ora-issued scan API key; lifts every scan rate limit (issued manually by ora). the free journey and webmcp-audit accept it as a partner-key fallback |
 | `ORA_PARTNER_API_KEY` | journey (free), webmcp-audit | — (optional) | ora-issued partner API key; unlocks a goal of your own and the 1000/24h keyed allowance on the free journey, and lifts webmcp-audit's daily limit |
 | `CHROME_PATH` | webmcp-audit | — (auto-detected) | The Chrome to launch, when yours is not in a standard location |

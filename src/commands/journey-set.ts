@@ -16,6 +16,7 @@ import { isRunLimitError, workspaceUsageStep } from "../journey-set/usage";
 import { errorChain, servedBody } from "../report/error-chain";
 import { type CommandError, reportError } from "../report/json-error";
 import { axCall, type NextStep, placeholder, printNext, runExecutable } from "../report/next-line";
+import { plain } from "../ui/ansi";
 import { credentialFailure } from "./credential-failure";
 import { EXIT } from "./exit-codes";
 
@@ -352,6 +353,38 @@ export async function journeySetView(input: SetViewInput): Promise<number> {
 		return failedCall(error, json, listStep);
 	} finally {
 		interrupt.stop();
+	}
+}
+
+export async function journeySetAgents(
+	input: { json: boolean } & Pick<Seams, "client" | "makeClient" | "credentials">,
+): Promise<number> {
+	const { json } = input;
+	try {
+		const catalog = await clientOf(input).agents();
+		if (json) process.stdout.write(`${JSON.stringify(catalog, null, 2)}\n`);
+		else if (catalog.agents.length === 0) console.log("No agents available for sets.");
+		else
+			for (const agent of catalog.agents)
+				console.log(plain(agent.id) + (agent.default ? " (default)" : ""));
+		printNext(
+			{
+				call: axCall([
+					"run",
+					"set",
+					"create",
+					placeholder("goal"),
+					"--domain",
+					placeholder("site"),
+				]),
+			},
+			{ stderr: json },
+		);
+		return EXIT.OK;
+	} catch (error) {
+		return failedCall(error, json, {
+			call: axCall(["run", "set", "agents", ...(json ? ["--json"] : [])]),
+		});
 	}
 }
 
