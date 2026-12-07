@@ -91,14 +91,14 @@ describe("createSetsClient", () => {
 		const client = createSetsClient({ base: BASE, credential, fetch: fetched });
 		const onSnapshot = vi.fn();
 		await client.followRun("run id", onSnapshot, new AbortController().signal);
-		expect(fetched.mock.calls[0][0]).toBe(`${BASE}/ax/v1/runs/run%20id/stream`);
+		expect(fetched.mock.calls[0][0]).toBe(`${BASE}/studio/v1/runs/run%20id/events`);
 		expect(onSnapshot.mock.calls).toEqual([
 			[{ steps, totalSteps: undefined }],
 			[{ steps, totalSteps: 4 }],
 		]);
 	});
 
-	it("calls each operation at its path under /ax/v1 with the credential's bearer, and returns the body as served", async () => {
+	it("calls each operation at its set endpoint with the credential's bearer, and returns the body as served", async () => {
 		const served = { setId: "s1", anything: { the: "platform sends" } };
 		const { client, requests, asked } = clientOver([
 			{ status: 200, body: served },
@@ -123,6 +123,25 @@ describe("createSetsClient", () => {
 		expect(JSON.parse(requests[0].body ?? "")).toEqual(request);
 		expect(new Set(requests.map((r) => r.authorization))).toEqual(new Set(["Bearer bearer-1"]));
 		expect(asked.renew).toBe(0);
+	});
+
+	it("uses the legacy create once after the canonical scope guard refuses an existing credential", async () => {
+		const { client, requests } = clientOver([
+			{ status: 403, body: { code: "INSUFFICIENT_SCOPE", details: { missing: ["runs:write"] } } },
+			{ status: 201, body: { runId: "r1" } },
+		]);
+		await client.createRun({ goal: "Find pricing" });
+		expect(requests.map((r) => r.url.slice(BASE.length))).toEqual([
+			"/studio/v1/runs",
+			"/ax/v1/runs",
+		]);
+		expect(requests[1].body).toEqual(requests[0].body);
+	});
+
+	it.each([403, 502])("does not retry an ambiguous create after %i", async (status) => {
+		const { client, requests } = clientOver([{ status, body: { code: "UPSTREAM_FAILURE" } }]);
+		await expect(client.createRun({ goal: "Find pricing" })).rejects.toMatchObject({ status });
+		expect(requests).toHaveLength(1);
 	});
 
 	it("asks the credential for a new bearer, once, when the platform answers 401 (a bearer that ran out while watching)", async () => {

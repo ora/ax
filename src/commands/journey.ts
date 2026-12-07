@@ -1,7 +1,7 @@
 import { platformBase } from "../api/platform-origins";
-import { createSetsClient } from "../api/sets";
+import { type AxClient, createSetsClient } from "../api/sets";
 import { runIsLive, type StandaloneRun } from "../api/standalone";
-import { SETS_FEATURE } from "../auth/platform-features";
+import { RUNS_FEATURE } from "../auth/platform-features";
 import { type PlatformCredentials, platformCredentials } from "../auth/resolve-credential";
 import { onInterrupt } from "../journey-set/interrupt";
 import { watchRun } from "../journey-set/journey-progress";
@@ -15,6 +15,7 @@ import { DEFAULT_WAIT_MINUTES, INTERRUPTED } from "./journey-set";
 
 export interface JourneyCommandInput {
 	intent: string;
+	makeClient?: (signal?: AbortSignal) => AxClient;
 	domain?: string;
 	agent?: string;
 	model?: string;
@@ -67,6 +68,15 @@ function launchFailure(input: JourneyCommandInput, cause: unknown): CommandError
 	);
 }
 
+function defaultRunClient(signal: AbortSignal, credentials = platformCredentials()) {
+	const base = platformBase();
+	return createSetsClient({
+		base,
+		credential: credentials.chain.resolve(base, RUNS_FEATURE),
+		signal,
+	});
+}
+
 /** Create once, follow the native run stream, then read the same run’s stored evidence. */
 export async function journeyCommand(
 	input: JourneyCommandInput,
@@ -75,9 +85,8 @@ export async function journeyCommand(
 	let created: StandaloneRun | undefined;
 	const interrupt = onInterrupt();
 	try {
-		const base = platformBase();
-		const credential = deps.credentials.chain.resolve(base, SETS_FEATURE);
-		const client = createSetsClient({ base, credential, signal: interrupt.signal });
+		const client =
+			input.makeClient?.(interrupt.signal) ?? defaultRunClient(interrupt.signal, deps.credentials);
 		created = await client.createRun({
 			goal: input.intent,
 			...(input.domain !== undefined ? { site: input.domain } : {}),
@@ -122,12 +131,15 @@ function runViewStep(runId: string, json: boolean): NextStep {
 	};
 }
 
-export async function viewRun(runId: string, json: boolean, waitMinutes?: number): Promise<number> {
+export async function viewRun(
+	runId: string,
+	json: boolean,
+	waitMinutes?: number,
+	makeClient?: (signal?: AbortSignal) => AxClient,
+): Promise<number> {
 	const interrupt = onInterrupt();
 	try {
-		const base = platformBase();
-		const credential = platformCredentials().chain.resolve(base, SETS_FEATURE);
-		const client = createSetsClient({ base, credential, signal: interrupt.signal });
+		const client = makeClient?.(interrupt.signal) ?? defaultRunClient(interrupt.signal);
 		const run = await client.getRun(runId);
 		const evidence =
 			waitMinutes !== undefined && runIsLive(run)

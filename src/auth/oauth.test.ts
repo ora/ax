@@ -64,6 +64,8 @@ describe("where ax signs in", () => {
 			"tunnels:write",
 			"tunnels:connect",
 			// A set of journeys: read and list (read), preview, start and stop (write).
+			"runs:read",
+			"runs:write",
 			"ax.sets:read",
 			"ax.sets:write",
 			"front.sites:read",

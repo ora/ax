@@ -14,6 +14,7 @@ export default defineConfig([
 		platform: "node",
 		esbuildOptions(options) {
 			options.minify = true;
+			options.preserveSymlinks = true;
 		},
 	},
 	// The library: `import { audit } from "ax"` - esm + cjs, unminified,
@@ -22,7 +23,11 @@ export default defineConfig([
 	// `tsc -p tsconfig.lib.json` in the build script: tsup's dts step needs the
 	// TypeScript compiler API, which TypeScript 7 (native port) does not expose.
 	{
-		entry: { index: "src/index.ts" },
+		esbuildOptions(options) {
+			options.preserveSymlinks = true;
+		},
+		entry: { index: "src/index.ts", run: "src/run.ts" },
+		noExternal: [/.*/],
 		format: ["esm", "cjs"],
 		dts: false,
 		splitting: false,

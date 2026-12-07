@@ -18,6 +18,7 @@ import { whoamiCommand } from "./commands/whoami";
 import { loadLocalEnv } from "./env";
 import { frontCommand } from "./front/command";
 import { axCall, type NextStep, placeholder, printNext } from "./report/next-line";
+import { executeRun } from "./run";
 
 const NAME = "ax";
 
@@ -636,4 +637,11 @@ const main = () =>
 		},
 	});
 
-withCliUsage(pkg.version, process.argv.slice(2), main);
+const args = process.argv.slice(2);
+if (args[0] === "run") {
+	void executeRun(args.slice(1), { version: pkg.version }).then((code) => {
+		process.exitCode = code;
+	});
+} else {
+	withCliUsage(pkg.version, args, main);
+}

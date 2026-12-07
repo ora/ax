@@ -10,7 +10,7 @@ export interface PlatformFeature {
 /** `--tunnel ora`: create and delete the tunnel (tunnels:write), and hold its connection (tunnels:connect). */
 export const TUNNEL_FEATURE: PlatformFeature = { scopes: ["tunnels:write", "tunnels:connect"] };
 
-/** Evaluations on Ora's front: start a run or set (ax.sets:write), follow it and read its evidence (ax.sets:read). */
+export const RUNS_FEATURE: PlatformFeature = { scopes: ["runs:read", "runs:write"] };
 export const SETS_FEATURE: PlatformFeature = { scopes: ["ax.sets:read", "ax.sets:write"] };
 
 /** Front management scopes available at sign-in. Transmitter minting needs a separate approval. */
@@ -36,6 +36,7 @@ export const FRONT_FEATURE: PlatformFeature = {
 /** Every feature ax has on Ora's front. */
 export const PLATFORM_FEATURES: readonly PlatformFeature[] = [
 	TUNNEL_FEATURE,
+	RUNS_FEATURE,
 	SETS_FEATURE,
 	FRONT_FEATURE,
 ];
