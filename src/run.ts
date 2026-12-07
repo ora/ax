@@ -1,6 +1,6 @@
 import { KEY_REFUSAL } from "./auth/api-key-credential";
 import type { RefusalWords } from "./auth/credential.js";
-import { RUNS_FEATURE } from "./auth/platform-features.js";
+import { RUNS_FEATURE, SECRET_BINDING_FEATURE } from "./auth/platform-features.js";
 import { SIGN_IN_REFUSAL } from "./auth/sign-in-credential";
 import { withCliUsage } from "./cli-usage";
 import { dispatch } from "./commands/dispatch";
@@ -10,7 +10,10 @@ import { dispatchRunArgs } from "./run-cli/registry";
 
 export { KeyRejectedError, NotSignedInError, SignInEndedError } from "./auth/errors.js";
 export type { RunConnection } from "./run-cli/context";
-export const runScopes: readonly string[] = RUNS_FEATURE.scopes;
+export const runScopes: readonly string[] = [
+	...RUNS_FEATURE.scopes,
+	...SECRET_BINDING_FEATURE.scopes,
+];
 export const runRefusals: Readonly<Record<"replace-key" | "sign-in-again", RefusalWords>> = {
 	"replace-key": KEY_REFUSAL,
 	"sign-in-again": SIGN_IN_REFUSAL,

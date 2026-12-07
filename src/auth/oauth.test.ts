@@ -66,6 +66,8 @@ describe("where ax signs in", () => {
 			// A set of journeys: read and list (read), preview, start and stop (write).
 			"runs:read",
 			"runs:write",
+			// A setup that names one of the organization's secrets binds it by name.
+			"secrets:bind",
 			"front.sites:read",
 			"front.sites:write",
 			"front.connect:read",
