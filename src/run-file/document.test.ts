@@ -46,6 +46,15 @@ describe("loadDocument", () => {
 		expect(loaded.body).toEqual(BODY);
 	});
 
+	it("drops an editor's $schema key, which is no request field", async () => {
+		const json = JSON.stringify({
+			$schema: "https://api.ora.ai/studio/v1/schemas/run.json",
+			goal: "a",
+		});
+		const loaded = await loadDocument("run.json", memorySource({ [`${CWD}/run.json`]: json }));
+		expect(loaded.body).toEqual({ goal: "a" });
+	});
+
 	it("refuses a document whose top level is a list", async () => {
 		const loading = loadDocument("run.yaml", memorySource({ [`${CWD}/run.yaml`]: "- goal: a\n" }));
 		await expect(loading).rejects.toThrow("not a list");

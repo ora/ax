@@ -94,8 +94,11 @@ export async function loadDocument(
 		throw new RunFileError(
 			`${name} must hold one mapping of request fields (goal, site, agent, setup, ...), not ${Array.isArray(body) ? "a list" : body === null ? "nothing" : `a ${typeof body}`}`,
 		);
+	// `$schema` names the JSON Schema an editor completes the file with; it is not a request field,
+	// and the platform refuses fields it does not know.
+	const { $schema: _schema, ...fields } = body as Record<string, unknown>;
 	return {
-		body: body as Record<string, unknown>,
+		body: fields,
 		baseDir: stdin ? source.cwd() : dirname(resolve(source.cwd(), path)),
 		label: path,
 	};
