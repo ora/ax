@@ -2,7 +2,7 @@ import { parseArgs } from "node:util";
 import { createSetsClient, type SetsClientOptions } from "./api/sets.js";
 import { KEY_REFUSAL } from "./auth/api-key-credential";
 import type { RefusalWords } from "./auth/credential.js";
-import { type PlatformFeature, RUNS_FEATURE, SETS_FEATURE } from "./auth/platform-features.js";
+import { type PlatformFeature, RUNS_FEATURE } from "./auth/platform-features.js";
 import { SIGN_IN_REFUSAL } from "./auth/sign-in-credential";
 import { withCliUsage } from "./cli-usage";
 import { dispatch, UsageError } from "./commands/dispatch";
@@ -19,7 +19,7 @@ import { wholeNumber } from "./journey-set/args";
 import { type RunBinary, runBinary, runExecutable } from "./report/next-line.js";
 
 export { KeyRejectedError, NotSignedInError, SignInEndedError } from "./auth/errors.js";
-export const runScopes: readonly string[] = [...RUNS_FEATURE.scopes, ...SETS_FEATURE.scopes];
+export const runScopes: readonly string[] = RUNS_FEATURE.scopes;
 export const runRefusals: Readonly<Record<"replace-key" | "sign-in-again", RefusalWords>> = {
 	"replace-key": KEY_REFUSAL,
 	"sign-in-again": SIGN_IN_REFUSAL,
@@ -33,9 +33,11 @@ const agent = { domain: text, agent: text };
 const watching = { wait: text, watch: flag };
 
 async function dispatchRun(rawArgs: string[], connection?: RunConnection): Promise<number> {
-	const feature = rawArgs[0] === "set" ? SETS_FEATURE : RUNS_FEATURE;
 	const client = connection
-		? { makeClient: (signal?: AbortSignal) => createSetsClient({ ...connection(feature), signal }) }
+		? {
+				makeClient: (signal?: AbortSignal) =>
+					createSetsClient({ ...connection(RUNS_FEATURE), signal }),
+			}
 		: {};
 	const [command, operation] = rawArgs;
 	if (command === "set") {

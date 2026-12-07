@@ -3,7 +3,7 @@ import { PlatformApiError } from "../api/platform-error";
 import { platformBase } from "../api/platform-origins";
 import { createSetsClient, type SetDocument, type SetsClient } from "../api/sets";
 import { KeyRejectedError } from "../auth/errors";
-import { SETS_FEATURE } from "../auth/platform-features";
+import { RUNS_FEATURE } from "../auth/platform-features";
 import { type PlatformCredentials, platformCredentials } from "../auth/resolve-credential";
 import { type SetFlags, setRequestOf, wholeNumber } from "../journey-set/args";
 import { type EndViewOptions, endNextWhy, endViewLines } from "../journey-set/end-view";
@@ -19,6 +19,7 @@ import { axCall, type NextStep, placeholder, printNext, runExecutable } from "..
 import { plain } from "../ui/ansi";
 import { credentialFailure } from "./credential-failure";
 import { EXIT } from "./exit-codes";
+import { launchHistory, launchMayHaveStarted } from "./launch-recovery";
 
 // A set of journeys: `ax run set create "<goal>" ["<goal>" ...] --domain <site>` and
 // `ax run set view | list | cancel`. The platform plans, runs, grades and counts a set; ax asks,
@@ -159,7 +160,7 @@ function clientOf(input: Pick<Seams, "client" | "makeClient" | "credentials">): 
 	if (input.client) return input.client;
 	if (input.makeClient) return input.makeClient();
 	const base = platformBase();
-	const credential = (input.credentials ?? platformCredentials()).chain.resolve(base, SETS_FEATURE);
+	const credential = (input.credentials ?? platformCredentials()).chain.resolve(base, RUNS_FEATURE);
 	return createSetsClient({ base, credential });
 }
 
@@ -276,9 +277,16 @@ export async function journeySetRun(input: SetRunInput): Promise<number> {
 				return EXIT.OK;
 			}
 		}
-		created = await client.create(built.request);
 	} catch (error) {
 		return failedCall(error, json, isRunLimitError(error) ? workspaceUsageStep() : usage);
+	}
+	try {
+		created = await client.create(built.request);
+		if (typeof created?.setId !== "string" || !created.setId.trim())
+			throw new Error("The launch response did not include a set ID.");
+	} catch (error) {
+		const next = launchMayHaveStarted(error) ? launchHistory("set", json) : usage;
+		return failedCall(error, json, isRunLimitError(error) ? workspaceUsageStep() : next);
 	}
 
 	console.error(`Set ${created.setId} started.`);

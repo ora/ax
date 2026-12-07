@@ -154,7 +154,7 @@ it("uses one ordinary login for site creation, request management, transmitter m
 			"front.sites:write",
 			"front.requests:write",
 			"front.transmitters:mint",
-			"sets:read",
+			"runs:read",
 		]),
 	);
 

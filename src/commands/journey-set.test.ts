@@ -186,6 +186,21 @@ describe("ax journey: a set", () => {
 		},
 	);
 
+	it.each([
+		new TypeError("lost response"),
+		new PlatformApiError("deadline", { status: 408 }),
+		new PlatformApiError("upstream unavailable", { status: 502 }),
+	])("directs an unconfirmed set launch to its read-only list", async (failure) => {
+		const create = vi.fn(async () => {
+			throw failure;
+		});
+		const client = fakeClient({ create });
+		expect((await run({ json: true }, client)).exit).toBe(EXIT.API);
+		expect(create).toHaveBeenCalledTimes(1);
+		expect(stderr).toContain("Next: ax run set list --json");
+		expect(stderr).not.toContain("Next: ax run set create");
+	});
+
 	it("a usage mistake never reaches the platform", async () => {
 		const client = fakeClient();
 		expect((await run({ flags: { levels: false } }, client)).exit).toBe(EXIT.USAGE);
@@ -630,7 +645,7 @@ describe("with no credential at all", () => {
 		expect(await journeySetList({ json: false, credentials: none() })).toBe(EXIT.USAGE);
 		expect(stderr).toContain("ax login");
 		expect(stderr).toContain("ORA_API_KEY");
-		expect(stderr).toContain("sets:read + sets:write");
+		expect(stderr).toContain("runs:read + runs:write");
 	});
 
 	it("so is starting a set: nothing is previewed", async () => {

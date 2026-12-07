@@ -11,7 +11,6 @@ export interface PlatformFeature {
 export const TUNNEL_FEATURE: PlatformFeature = { scopes: ["tunnels:write", "tunnels:connect"] };
 
 export const RUNS_FEATURE: PlatformFeature = { scopes: ["runs:read", "runs:write"] };
-export const SETS_FEATURE: PlatformFeature = { scopes: ["sets:read", "sets:write"] };
 
 /** Front management scopes available at sign-in. Transmitter minting needs a separate approval. */
 export const FRONT_FEATURE: PlatformFeature = {
@@ -37,7 +36,6 @@ export const FRONT_FEATURE: PlatformFeature = {
 export const PLATFORM_FEATURES: readonly PlatformFeature[] = [
 	TUNNEL_FEATURE,
 	RUNS_FEATURE,
-	SETS_FEATURE,
 	FRONT_FEATURE,
 ];
 

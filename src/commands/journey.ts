@@ -12,6 +12,7 @@ import { axCall, type NextStep, placeholder, printNext } from "../report/next-li
 import { credentialFailure } from "./credential-failure";
 import { printRun } from "./journey-run-result";
 import { DEFAULT_WAIT_MINUTES, INTERRUPTED } from "./journey-set";
+import { launchHistory, launchMayHaveStarted } from "./launch-recovery";
 
 export interface JourneyCommandInput {
 	intent: string;
@@ -41,7 +42,7 @@ function resultNext(input: JourneyCommandInput): NextStep {
 
 /**
  * A failed launch points to Usage for an exhausted plan, to sign-in for a credential failure,
- * or back to the same call for a retry.
+ * or to read-only history when the launch may already have succeeded.
  */
 function launchFailure(input: JourneyCommandInput, cause: unknown): CommandError {
 	if (isRunLimitError(cause)) {
@@ -60,10 +61,9 @@ function launchFailure(input: JourneyCommandInput, cause: unknown): CommandError
 		credentialFailure(cause, { retry, otherwise }) ?? {
 			code: "PLATFORM_ERROR",
 			message: cause instanceof Error ? cause.message : String(cause),
-			next: {
-				call: retry,
-				why: "retry; if it fails the same way, check your sign-in (ax whoami) or ORA_API_KEY, and ORA_PLATFORM_URL",
-			},
+			next: launchMayHaveStarted(cause)
+				? launchHistory("run", input.json)
+				: { call: retry, why: "after correcting the refusal" },
 		}
 	);
 }
@@ -87,12 +87,15 @@ export async function journeyCommand(
 	try {
 		const client =
 			input.makeClient?.(interrupt.signal) ?? defaultRunClient(interrupt.signal, deps.credentials);
-		created = await client.createRun({
+		const receipt = await client.createRun({
 			goal: input.intent,
 			...(input.domain !== undefined ? { site: input.domain } : {}),
 			...(input.agent ? { agent: input.agent } : {}),
 			...(input.model ? { model: input.model } : {}),
 		});
+		if (typeof receipt?.runId !== "string" || !receipt.runId.trim())
+			throw new Error("The launch response did not include a run ID.");
+		created = receipt;
 		console.error(`Run ${created.runId} started.`);
 		const evidence = await watchRun(client, created, {
 			json: input.json,
@@ -108,7 +111,10 @@ export async function journeyCommand(
 		return evidence.state === "succeeded" ? 0 : 1;
 	} catch (cause) {
 		if (interrupt.signal.aborted) {
-			if (created) printNext(runViewStep(created.runId, input.json), { stderr: true });
+			printNext(
+				created ? runViewStep(created.runId, input.json) : launchHistory("run", input.json),
+				{ stderr: true },
+			);
 			return INTERRUPTED;
 		}
 		const error = launchFailure(input, cause);

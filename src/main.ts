@@ -3,7 +3,7 @@ import pc from "picocolors";
 import pkg from "../package.json";
 import { platformBase } from "./api/platform-origins";
 import { resolveBase } from "./api/skills";
-import { SETS_FEATURE, scopeList, TUNNEL_FEATURE } from "./auth/platform-features";
+import { RUNS_FEATURE, scopeList, TUNNEL_FEATURE } from "./auth/platform-features";
 import { withCliUsage } from "./cli-usage";
 import { auditCommand } from "./commands/audit";
 import { deepJourneyCommand } from "./commands/deep-journey";
@@ -570,7 +570,7 @@ function helpScreen(): string {
 		`    run set list ${d("[--json]")}    ${d("Your organization's sets, newest first")}`,
 		`    run set agents ${d("[--json]")}  ${d("Agents available for sets")}`,
 		`    run set cancel ${d("<id> [--json]")}  ${d("Stop the runs still going; finished runs keep their results")}`,
-		`    ${d(`a set takes 1 to 5 goals, 1 to 4 agents, 1 to 10 repeats and at most 200 runs; needs ax login, or ORA_API_KEY: ${scopeList(SETS_FEATURE)}`)}`,
+		`    ${d(`a set takes 1 to 5 goals, 1 to 4 agents, 1 to 10 repeats and at most 200 runs; needs ax login, or ORA_API_KEY: ${scopeList(RUNS_FEATURE)}`)}`,
 		`    ${d("exit codes: 0 a report printed, or the question was declined · 2 usage or a refusal before launch · 3 the API failed · 130 Ctrl-C")}`,
 		"",
 		...workflowLines(),

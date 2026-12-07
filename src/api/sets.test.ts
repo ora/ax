@@ -146,7 +146,7 @@ describe("createSetsClient", () => {
 
 	it("uses the legacy agent catalog only after a denial naming the canonical grant", async () => {
 		const { client, requests } = clientOver([
-			{ status: 403, body: { code: "INSUFFICIENT_SCOPE", details: { missing: ["sets:read"] } } },
+			{ status: 403, body: { code: "INSUFFICIENT_SCOPE", details: { missing: ["runs:read"] } } },
 			{ status: 200, body: { agents: [] } },
 		]);
 		expect(await client.agents()).toEqual({ agents: [] });
@@ -156,15 +156,28 @@ describe("createSetsClient", () => {
 		]);
 	});
 
+	it("sends a set launch to the old route only after an explicit denial of runs:write", async () => {
+		const { client, requests } = clientOver([
+			{ status: 403, body: { code: "INSUFFICIENT_SCOPE", details: { missing: ["runs:write"] } } },
+			{ status: 201, body: { setId: "set1" } },
+		]);
+		await client.create({ site: "example.com", goals: ["Find docs"] });
+		expect(requests.map((r) => new URL(r.url).pathname)).toEqual([
+			"/studio/v1/sets",
+			"/ax/v1/sets",
+		]);
+		expect(requests[0].body).toBe(requests[1].body);
+	});
+
 	it("reports the Studio grant when neither route admits the credential", async () => {
 		const denied = (scope: string) => ({
 			status: 403,
 			body: { code: "INSUFFICIENT_SCOPE", details: { missing: [scope] } },
 		});
-		const { client, requests } = clientOver([denied("sets:read"), denied("ax.sets:read")]);
+		const { client, requests } = clientOver([denied("runs:read"), denied("ax.sets:read")]);
 		await expect(client.list()).rejects.toMatchObject({
 			status: 403,
-			payload: denied("sets:read").body,
+			payload: denied("runs:read").body,
 		});
 		expect(requests).toHaveLength(2);
 	});

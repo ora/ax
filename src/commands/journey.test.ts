@@ -50,7 +50,7 @@ const evidence = {
 	],
 };
 
-function server(refusal?: { status: number; body: { code: string; message: string } }) {
+function server(refusal?: { status: number; body: unknown } | Error) {
 	vi.stubEnv("ORA_PLATFORM_URL", "http://localhost:29123");
 	vi.stubEnv("ORA_API_KEY", "ora_sk_local_test");
 	const requests: { method: string; path: string; body?: unknown }[] = [];
@@ -67,6 +67,7 @@ function server(refusal?: { status: number; body: { code: string; message: strin
 			expect(new Headers(init.headers).get("authorization")).toBe("Bearer bearer-for-ax");
 			switch (path) {
 				case "/studio/v1/runs":
+					if (refusal instanceof Error) throw refusal;
 					if (refusal) return Response.json(refusal.body, { status: refusal.status });
 					return Response.json(created, { status: 201 });
 				case "/ax/v1/sets/run-one":
@@ -165,6 +166,28 @@ describe("a standalone evaluation on Ora's front", () => {
 		expect(result.runId).toBe("run-one");
 		expect(result).not.toHaveProperty("setId");
 		expect(requests.filter((r) => r.method === "POST" && r.path.startsWith("/ax/"))).toEqual([]);
+	});
+
+	it.each([
+		new TypeError("connection reset"),
+		new DOMException("deadline", "TimeoutError"),
+		{ status: 503, body: { message: "response unavailable" } },
+		{ status: 408, body: {} },
+		{ status: 201, body: {} },
+	])("points an unconfirmed launch to read-only history", async (failure) => {
+		const { requests } = server(failure);
+		vi.stubEnv("ORA_API_URL", "https://audit.example.test");
+		expect(await journeyCommand(input)).toBe(2);
+		expect(requests.map((r) => r.path)).toEqual(["/auth/token", "/studio/v1/runs"]);
+		for (const [url] of vi.mocked(fetch).mock.calls)
+			expect(new URL(String(url)).origin).toBe("http://localhost:29123");
+		const next = vi
+			.mocked(console.error)
+			.mock.calls.map(([line]) => String(line))
+			.find((line) => line.startsWith("Next:"));
+		expect(next).toContain("GET /studio/v1/runs?view=evaluations");
+		expect(next).toContain("ax run view <run-id>");
+		expect(next).not.toContain(input.intent);
 	});
 
 	it("returns a platform refusal without trying another product or creating a second run", async () => {

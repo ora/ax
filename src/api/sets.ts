@@ -174,8 +174,8 @@ const REQUEST_TIMEOUT_MS = 60_000;
 function missingScopes(body: unknown): string | undefined {
 	const missing = (body as { details?: { missing?: unknown } } | null)?.details?.missing;
 	if (!Array.isArray(missing)) return undefined;
-	const scopes = missing.filter((scope): scope is string => typeof scope === "string");
-	return scopes.length === 0 ? undefined : scopes.join(" + ");
+	if (!missing.length || !missing.every((scope) => typeof scope === "string")) return undefined;
+	return missing.join(" + ");
 }
 
 /** Only the scope guard's explicit pre-handler denial may select the compatibility route. */
@@ -253,8 +253,7 @@ export function createSetsClient(options: SetsClientOptions): AxClient {
 		const canonical = `${base}/studio/v1${path}`;
 		const legacyPath =
 			path === "/sets/agents" ? "/agents" : path.replace(/(\/runs\/[^/]+)\/events$/, "$1/stream");
-		const scope =
-			(path.startsWith("/runs") ? "runs:" : "sets:") + (method === "GET" ? "read" : "write");
+		const scope = method === "GET" ? "runs:read" : "runs:write";
 		async function request(url: string) {
 			let response = await fetchAt(url, await credential.bearer());
 			if (response.status === 401) {
