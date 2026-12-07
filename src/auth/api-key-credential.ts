@@ -11,7 +11,7 @@ import { fetchIdentity, type Identity } from "./identity";
 
 const KEY_EXCHANGE_TIMEOUT_MS = 30_000;
 
-const KEY_REFUSAL: RefusalWords = {
+export const KEY_REFUSAL: RefusalWords = {
 	unauthorized: "the platform key was rejected. Check ORA_API_KEY.",
 	forbidden: (scopes) =>
 		`the platform key lacks the ${scopes} scopes. Issue one with them and retry.`,
