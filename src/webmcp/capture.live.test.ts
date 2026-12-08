@@ -30,8 +30,9 @@ import { createServer, type Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { captureLocally } from "./capture";
 import type { BrowserEndpoint } from "./cdp";
-import { discoverEndpoint } from "./cdp";
+import { CdpBrowser, discoverEndpoint } from "./cdp";
 import { launchChrome } from "./chrome";
+import { pageContextExpression } from "./vendor/page-context";
 
 const LIVE = process.env.AX_WEBMCP_LIVE === "1";
 const ENDPOINT = process.env.AX_WEBMCP_CHROME ?? "";
@@ -43,6 +44,7 @@ const ENDPOINT = process.env.AX_WEBMCP_CHROME ?? "";
 const PAGE = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>ax capture target</title></head>
 <body><h1>Search</h1><form id="f"><label for="q">Query</label><input id="q" name="q"></form>
+<div hidden>Hidden page instruction</div><div aria-hidden="true">Hidden label</div>
 <script type="module">
   const mc = document.modelContext ?? navigator.modelContext;
   if (mc) {
@@ -72,6 +74,7 @@ describe.skipIf(!LIVE)("captureLocally against a real Chrome", () => {
 	let server: Server | undefined;
 	let url: string;
 	let endpoint: BrowserEndpoint;
+	let contextResourceRequests = 0;
 	let stopChrome: () => Promise<void> = async () => {};
 
 	beforeAll(async () => {
@@ -84,7 +87,13 @@ describe.skipIf(!LIVE)("captureLocally against a real Chrome", () => {
 		}
 		// Assigned to a local first, so the rest of the hook is not narrowing the
 		// possibly-undefined field it has to leave behind for teardown.
-		const listener = createServer((_req, res) => {
+		const listener = createServer((req, res) => {
+			if (req.url?.startsWith("/context-resource")) contextResourceRequests++;
+			if (req.url === "/blocked") {
+				res.writeHead(403, { "content-type": "text/html", "cf-mitigated": "challenge" });
+				res.end("<html><body>Just a moment...</body></html>");
+				return;
+			}
 			res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
 			res.end(PAGE);
 		});
@@ -117,6 +126,9 @@ describe.skipIf(!LIVE)("captureLocally against a real Chrome", () => {
 
 		const page = capture.pages[0];
 		expect(page.error).toBeNull();
+		expect(page.pageContext).toBe("ax capture target Search Query");
+		expect(page.pageContext).not.toContain("registerTool");
+		expect(page.pageContext).not.toContain("Hidden");
 
 		// Pass B: the shim installed the API, the page feature-detected it, and
 		// the tool registered. This is the only pass that can see any of it.
@@ -160,6 +172,37 @@ describe.skipIf(!LIVE)("captureLocally against a real Chrome", () => {
 		expect((capture.screenshot?.data.length ?? 0) > 0).toBe(true);
 	}, 90_000);
 
+	it("bounds context without loading resources or changing the page", async () => {
+		const browser = await CdpBrowser.connect(endpoint);
+		const page = await browser.newContext({ entryUrl: url });
+		try {
+			await page.goto(url, 5_000);
+			const before = await page.content();
+			const html = `<title>Product page</title><meta name="description" content="Discover products"><nav><a>Pricing</a></nav><p>${"Overview ".repeat(2000)}</p><img src="${url}context-resource"><iframe src="${url}context-resource"></iframe><input value="Private form value"><script>fetch("${url}context-resource")</script>`;
+			const context = await page.evaluate<string>(pageContextExpression(html));
+			expect(context).toHaveLength(8000);
+			expect(context).toMatch(/^Discover products Product page Pricing Overview/);
+			expect(context).not.toContain("Private form value");
+			expect(await page.content()).toBe(before);
+			expect(
+				await page.evaluate(pageContextExpression(`${" ".repeat(500_000)}Outside bound`)),
+			).toBeNull();
+			expect(await page.evaluate(pageContextExpression("<script>script text</script>"))).toBeNull();
+			expect(
+				await page.evaluate(
+					pageContextExpression(
+						"<html><head><title>Title</title></head><body hidden><p>Hidden body text</p></body></html>",
+					),
+				),
+			).toBe("Title");
+			await page.evaluate("new Promise(resolve => setTimeout(resolve, 100))");
+			expect(contextResourceRequests).toBe(0);
+		} finally {
+			await page.close();
+			browser.close();
+		}
+	}, 90_000);
+
 	it("reports a page it could not load as an error, never as an absent surface", async () => {
 		// The failure ora's engine cares most about: a capture that could not
 		// look must never be reported as proof that a site has no WebMCP.
@@ -172,5 +215,13 @@ describe.skipIf(!LIVE)("captureLocally against a real Chrome", () => {
 		expect(page.error).not.toBeNull();
 		expect(page.verdict).toBe("load-error");
 		expect(page.tools).toEqual([]);
+		expect(page.pageContext).toBeNull();
+	}, 90_000);
+
+	it("does not use a challenge page as purpose evidence", async () => {
+		const capture = await captureLocally({ url: `${url}blocked`, endpoint, screenshot: false });
+		expect(capture.pages[0].verdict).toBe("blocked");
+		expect(capture.pages[0].pageContext).toBeNull();
+		expect(capture.pages[0].tools).toEqual([]);
 	}, 90_000);
 });

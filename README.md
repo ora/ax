@@ -228,9 +228,10 @@ normal, not an error.
 
 **What leaves your machine.** Scoring happens on ora's side, so the capture is uploaded: the page
 URL, every tool your page registers (names, descriptions, JSON Schemas, annotations), the WebMCP
-evidence found in your page's own scripts, and **a 1280×720 screenshot of the page**. Point it at a
-logged-in or seeded dev environment and that screenshot shows whatever was on screen. Your source
-code is never read and never sent.
+evidence found in your page's own scripts, up to 8,000 characters of page text, and **a 1280×720 screenshot**.
+The page text helps ora select tasks that fit the page. Scripts and explicitly hidden elements are excluded.
+Point it at a logged-in dev environment and its page text and screenshot can contain private information.
+Local project files are never read or sent.
 
 **Nothing is stored.** A local audit is scored and returned and then forgotten. It never reaches
 the leaderboard, the badge, or your public scorecard — to appear there, publish and run the audit

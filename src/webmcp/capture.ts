@@ -31,7 +31,7 @@
  *     One developer, one page, one browser.
  */
 
-import { type BrowserEndpoint, CdpBrowser, type CdpPage } from "./cdp";
+import { type BrowserEndpoint, CdpBrowser, CdpError, type CdpPage } from "./cdp";
 import {
 	CAPTURE_INCOMPLETE_PREFIX,
 	deriveStatus,
@@ -42,6 +42,7 @@ import {
 } from "./vendor/capture-verdict";
 import { WEBMCP_SHIM_VERSION } from "./vendor/checks";
 import { declarativeInputSchemas } from "./vendor/declarative-schema";
+import { pageContextExpression } from "./vendor/page-context";
 import { isSecurityChallenge } from "./vendor/security-challenge";
 import {
 	DECLARATIVE_SCAN_SNIPPET,
@@ -312,6 +313,7 @@ interface PassAResult {
 	originTrialTokens: string[];
 	permissionsPolicy: string | null;
 	html: string;
+	pageContext: string | null;
 	inlineJs: string;
 	scripts: Array<{ url: string; body: string }>;
 	screenshot: WebmcpScreenshot | null;
@@ -348,6 +350,7 @@ async function runPassA(
 		originTrialTokens: [],
 		permissionsPolicy: null,
 		html: "",
+		pageContext: null,
 		inlineJs: "",
 		scripts: [],
 		screenshot: null,
@@ -376,6 +379,13 @@ async function runPassA(
 		const headers = response?.headers ?? {};
 		const status = response?.status ?? 0;
 		const html = (await page.content()).slice(0, MAX_HTML_CHARS);
+		const blocked = isSecurityChallenge(status, headers, html);
+		const pageContext = blocked
+			? null
+			: await page.evaluate<string | null>(pageContextExpression(html)).catch((err: unknown) => {
+					if (err instanceof CdpError) return null;
+					throw err;
+				});
 		// ora derives this with cheerio inside collectStaticSignals; we read the
 		// same selector off the live DOM and apply the same vendored type filter.
 		// See vendor/static-signals.ts.
@@ -399,7 +409,7 @@ async function runPassA(
 		return {
 			finalUrl: page.url(),
 			navMs,
-			blocked: isSecurityChallenge(status, headers, html),
+			blocked,
 			nativeApi,
 			nativeToolCount,
 			originTrialTokens: [
@@ -408,6 +418,7 @@ async function runPassA(
 			],
 			permissionsPolicy: headers["permissions-policy"] ?? null,
 			html,
+			pageContext,
 			inlineJs,
 			scripts: page.collectedScripts(),
 			screenshot,
@@ -642,6 +653,7 @@ async function capturePage(
 		page: {
 			url,
 			finalUrl,
+			pageContext: passA.blocked || loadError ? null : passA.pageContext,
 			verdict,
 			status: deriveStatus(verdict, tools),
 			tools,

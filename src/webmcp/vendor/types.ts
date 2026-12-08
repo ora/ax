@@ -389,6 +389,7 @@ export interface WebmcpInvokePass {
 export interface WebmcpPageCapture {
   url: string;
   finalUrl: string;
+  pageContext?: string | null;
   verdict: WebmcpVerdict;
   status: WebmcpAuditStatus;
   tools: WebmcpTool[];

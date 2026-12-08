@@ -148,11 +148,14 @@ describe("ingestCapture", () => {
 	it("posts the capture to the ingest path with the url beside it", async () => {
 		const fetchMock = vi.fn(async () => sse([{ type: "done", audit: AUDIT }]));
 		vi.stubGlobal("fetch", fetchMock);
-		await ingestCapture("http://localhost:3000/", CAPTURE, { baseUrl: "http://127.0.0.1:9999" });
+		const capture = structuredClone(CAPTURE);
+		capture.pages[0].pageContext = "Search the catalogue";
+		await ingestCapture("http://localhost:3000/", capture, { baseUrl: "http://127.0.0.1:9999" });
 		const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
 		expect(url).toBe("http://127.0.0.1:9999/api/webmcp/audit/ingest");
 		expect(init.method).toBe("POST");
 		expect(JSON.parse(String(init.body)).url).toBe("http://localhost:3000/");
+		expect(JSON.parse(String(init.body)).capture.pages[0].pageContext).toBe("Search the catalogue");
 	});
 
 	it("sends an api key as a bearer token when given one", async () => {
