@@ -5,11 +5,11 @@ import { SIGN_IN_REFUSAL } from "./auth/sign-in-credential";
 import { withCliUsage } from "./cli-usage";
 import { dispatch } from "./commands/dispatch";
 import { type RunBinary, runBinary } from "./report/next-line.js";
-import { type RunConnection, runCliContext } from "./run-cli/context";
+import { type RunConnection, runCliContext } from "./run-cli/context.js";
 import { dispatchRunArgs } from "./run-cli/registry";
 
 export { KeyRejectedError, NotSignedInError, SignInEndedError } from "./auth/errors.js";
-export type { RunConnection } from "./run-cli/context";
+export type { RunConnection } from "./run-cli/context.js";
 export const runScopes: readonly string[] = [
 	...RUNS_FEATURE.scopes,
 	...SECRET_BINDING_FEATURE.scopes,

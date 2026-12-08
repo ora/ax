@@ -2,14 +2,14 @@ import type { PlatformCredential } from "../auth/credential.js";
 import { cliFetch, type UsageOperation } from "../cli-usage";
 import { decodeEventBlock } from "./platform";
 import { jsonOrNull, PlatformApiError } from "./platform-error";
-import type { RunPreview } from "./run-spec";
-import type { SetAgents, SetDocument, SetList, SetPreview, SetRequest } from "./set-documents";
+import type { RunPreview } from "./run-spec.js";
+import type { SetAgents, SetDocument, SetList, SetPreview, SetRequest } from "./set-documents.js";
 import type {
 	RunTrajectory,
 	StandaloneEvidence,
 	StandaloneRequest,
 	StandaloneRun,
-} from "./standalone";
+} from "./standalone.js";
 
 // Client for ora's sets API (`/studio/v1`): the backend of a set of journeys. The platform plans,
 // runs, grades and counts a set; this client asks and hands the answer over. It holds no state
@@ -27,7 +27,7 @@ export type {
 	SetRequest,
 	SetTally,
 	SkippedLevel,
-} from "./set-documents";
+} from "./set-documents.js";
 
 export interface SetsClient {
 	agents(): Promise<SetAgents>;

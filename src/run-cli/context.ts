@@ -1,6 +1,6 @@
 import { platformBase } from "../api/platform-origins";
-import { type AxClient, createSetsClient, type SetsClientOptions } from "../api/sets";
-import { type PlatformFeature, RUNS_FEATURE } from "../auth/platform-features";
+import { type AxClient, createSetsClient, type SetsClientOptions } from "../api/sets.js";
+import { type PlatformFeature, RUNS_FEATURE } from "../auth/platform-features.js";
 
 // What every `run` subcommand is handed: the client the invoking CLI's connection makes (absent for
 // ax itself, whose commands resolve their own credential), and the platform origin.
