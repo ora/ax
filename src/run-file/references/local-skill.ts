@@ -14,7 +14,7 @@ export const localSkills: SetupReference = {
 		const folder = skills.find((skill) => typeof skill === "string" && LOCAL_FOLDER.test(skill));
 		if (folder !== undefined)
 			throw new RunFileError(
-				`${context.where}.skills: "${folder}" is a local folder. Uploading local skill folders is not supported yet: create the skill in Studio and name it here instead.`,
+				`${context.where}.skills: "${folder}" is a local folder. Uploading local skill folders is not supported yet: create it as an organization skill (ora study skills create) and name it here by its slug instead.`,
 			);
 		return setup;
 	},
