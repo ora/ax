@@ -1,4 +1,4 @@
-import type { PlatformCredential } from "../auth/credential";
+import type { PlatformCredential } from "../auth/credential.js";
 import { cliFetch, type UsageOperation } from "../cli-usage";
 import { decodeEventBlock } from "./platform";
 import { jsonOrNull, PlatformApiError } from "./platform-error";
@@ -9,7 +9,7 @@ import type {
 	StandaloneRun,
 } from "./standalone";
 
-// Client for ora's sets API (`/ax/v1`): the backend of a set of journeys. The platform plans,
+// Client for ora's sets API (`/studio/v1`): the backend of a set of journeys. The platform plans,
 // runs, grades and counts a set; this client asks and hands the answer over. It holds no state
 // and derives nothing: every method returns the JSON the platform served, untouched, which is
 // also what `--json` prints (ax invariants 1 and 4).
@@ -33,7 +33,7 @@ export interface SkippedLevel {
 	note: string;
 }
 
-/** `POST /ax/v1/sets/preview`: what the set is and what it would start. Nothing is created. */
+/** `POST /studio/v1/sets/preview`: what the set is and what it would start. Nothing is created. */
 export interface SetPreview {
 	site: string;
 	brand: string | null;
@@ -104,7 +104,7 @@ export interface SetBreakdown {
 	} | null;
 }
 
-/** `GET /ax/v1/sets/{id}` and the answer of create: the set and its report as it stands. */
+/** `GET /studio/v1/sets/{id}` and the answer of create: the set and its report as it stands. */
 export interface SetDocument {
 	setId: string;
 	site: string;
@@ -140,14 +140,19 @@ export interface SetList {
 	}[];
 }
 
+export interface SetAgents {
+	agents: { id: string; harness: string; model: string; default: boolean }[];
+}
+
 export interface SetsClient {
+	agents(): Promise<SetAgents>;
 	preview(request: SetRequest): Promise<SetPreview>;
 	create(request: SetRequest): Promise<SetDocument>;
 	get(id: string): Promise<SetDocument>;
 	list(): Promise<SetList>;
 	cancel(id: string): Promise<unknown>;
 	/**
-	 * Follow a set live (`GET /ax/v1/sets/{id}/stream`, server-sent events): `onSet` gets each
+	 * Follow a set live (`GET /studio/v1/sets/{id}/stream`, server-sent events): `onSet` gets each
 	 * document the platform sends, the set's whole state every time. Resolves when the platform ends
 	 * the stream (it does once the set is over), rejects when it cannot be opened.
 	 */
@@ -158,7 +163,7 @@ export interface SetsClientOptions {
 	/** The platform API base (`platformBase()`). */
 	base: string;
 	/** What signs every call: the credential the command resolved (auth/resolve-credential.ts). */
-	credential: PlatformCredential;
+	credential: Pick<PlatformCredential, "bearer" | "renew" | "refusal" | "rejected">;
 	fetch?: typeof fetch;
 	signal?: AbortSignal;
 }
@@ -169,15 +174,35 @@ const REQUEST_TIMEOUT_MS = 60_000;
 function missingScopes(body: unknown): string | undefined {
 	const missing = (body as { details?: { missing?: unknown } } | null)?.details?.missing;
 	if (!Array.isArray(missing)) return undefined;
-	const scopes = missing.filter((scope): scope is string => typeof scope === "string");
-	return scopes.length === 0 ? undefined : scopes.join(" + ");
+	if (!missing.length || !missing.every((scope) => typeof scope === "string")) return undefined;
+	return missing.join(" + ");
+}
+
+/** Only the scope guard's explicit pre-handler denial may select the compatibility route. */
+async function deniedScope(response: Response, scope: string): Promise<boolean> {
+	if (response.status !== 403) return false;
+	const denial = await response
+		.clone()
+		.json()
+		.catch(() => null);
+	return (
+		typeof denial === "object" &&
+		denial !== null &&
+		"code" in denial &&
+		denial.code === "INSUFFICIENT_SCOPE" &&
+		missingScopes(denial) === scope
+	);
 }
 
 /**
  * The message of an error body: for a refusal that lists missing scopes, the credential's own words
  * for that (a key and a sign-in are fixed differently); else the body's sentence; else the status.
  */
-function messageOf(status: number, body: unknown, credential: PlatformCredential): string {
+function messageOf(
+	status: number,
+	body: unknown,
+	credential: SetsClientOptions["credential"],
+): string {
 	const lacking = missingScopes(body);
 	if (lacking) return credential.refusal.forbidden(lacking);
 	const said = (body ?? {}) as { message?: unknown; error?: unknown };
@@ -218,21 +243,36 @@ export function createSetsClient(options: SetsClientOptions): AxClient {
 	const { base, credential } = options;
 	const doFetch = options.fetch ?? fetch;
 
+	// An AX-only grant is still admitted at the legacy URL. Only an explicit
+	// pre-handler denial is safe to retry: a later failure may follow admission.
 	const send = async (
-		request: typeof fetch,
-		method: string,
 		path: string,
-		body: unknown,
-		token: string,
-	): Promise<Response> =>
-		request(`${base}/ax/v1${path}`, {
-			method,
-			headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-			...(body === undefined ? {} : { body: JSON.stringify(body) }),
-			signal: options.signal
-				? AbortSignal.any([options.signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)])
-				: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-		});
+		method: string,
+		fetchAt: (url: string, token: string) => Promise<Response>,
+	) => {
+		const canonical = `${base}/studio/v1${path}`;
+		const legacyPath =
+			path === "/sets/agents" ? "/agents" : path.replace(/(\/runs\/[^/]+)\/events$/, "$1/stream");
+		const scope = method === "GET" ? "runs:read" : "runs:write";
+		async function request(url: string) {
+			let response = await fetchAt(url, await credential.bearer());
+			if (response.status === 401) {
+				await response.body?.cancel();
+				response = await fetchAt(url, await credential.renew());
+			}
+			return response;
+		}
+		const response = await request(canonical);
+		if (!(await deniedScope(response, scope))) return response;
+		const fallback = await request(`${base}/ax/v1${legacyPath}`);
+		// A caller with neither grant needs the current permission named by Studio.
+		if (await deniedScope(fallback, method === "GET" ? "ax.sets:read" : "ax.sets:write")) {
+			await fallback.body?.cancel();
+			return response;
+		}
+		await response.body?.cancel();
+		return fallback;
+	};
 
 	const call = async <T>(
 		operation: UsageOperation,
@@ -241,11 +281,16 @@ export function createSetsClient(options: SetsClientOptions): AxClient {
 		body?: unknown,
 	): Promise<T> => {
 		const request = cliFetch(base, operation, doFetch);
-		let res = await send(request, method, path, body, await credential.bearer());
-		if (res.status === 401) {
-			await res.body?.cancel().catch(() => {});
-			res = await send(request, method, path, body, await credential.renew());
-		}
+		const res = await send(path, method, (url, token) =>
+			request(url, {
+				method,
+				headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+				...(body === undefined ? {} : { body: JSON.stringify(body) }),
+				signal: options.signal
+					? AbortSignal.any([options.signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)])
+					: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+			}),
+		);
 		const payload = jsonOrNull(await res.text());
 		if (res.status === 401) {
 			throw credential.rejected(
@@ -263,22 +308,17 @@ export function createSetsClient(options: SetsClientOptions): AxClient {
 		return payload as T;
 	};
 
-	const openStream = (path: string, token: string, signal: AbortSignal): Promise<Response> =>
-		doFetch(`${base}/ax/v1${path}`, {
-			headers: { authorization: `Bearer ${token}`, accept: "text/event-stream" },
-			signal,
-		});
-
 	const stream = async (
 		path: string,
 		receive: (event: string, payload: unknown) => void,
 		signal: AbortSignal,
 	) => {
-		let res = await openStream(path, await credential.bearer(), signal);
-		if (res.status === 401) {
-			await res.body?.cancel().catch(() => {});
-			res = await openStream(path, await credential.renew(), signal);
-		}
+		const res = await send(path, "GET", (url, token) =>
+			doFetch(url, {
+				headers: { authorization: `Bearer ${token}`, accept: "text/event-stream" },
+				signal,
+			}),
+		);
 		if (!res.ok || res.body === null) {
 			const payload = jsonOrNull(await res.text().catch(() => ""));
 			throw new PlatformApiError(messageOf(res.status, payload, credential), {
@@ -317,7 +357,7 @@ export function createSetsClient(options: SetsClientOptions): AxClient {
 			),
 		followRun: (id, onSnapshot, signal) =>
 			stream(
-				`/runs/${encodeURIComponent(id)}/stream`,
+				`/runs/${encodeURIComponent(id)}/events`,
 				(event, data) => {
 					if (
 						event === "trajectory" &&
@@ -336,6 +376,7 @@ export function createSetsClient(options: SetsClientOptions): AxClient {
 				},
 				signal,
 			),
+		agents: () => call("setAgents", "GET", "/sets/agents"),
 		preview: (request) => call("setPreview", "POST", "/sets/preview", request),
 		create: (request) => call("setCreate", "POST", "/sets", request),
 		get: (id) => call("setView", "GET", `/sets/${encodeURIComponent(id)}`),

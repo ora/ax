@@ -91,14 +91,14 @@ describe("createSetsClient", () => {
 		const client = createSetsClient({ base: BASE, credential, fetch: fetched });
 		const onSnapshot = vi.fn();
 		await client.followRun("run id", onSnapshot, new AbortController().signal);
-		expect(fetched.mock.calls[0][0]).toBe(`${BASE}/ax/v1/runs/run%20id/stream`);
+		expect(fetched.mock.calls[0][0]).toBe(`${BASE}/studio/v1/runs/run%20id/events`);
 		expect(onSnapshot.mock.calls).toEqual([
 			[{ steps, totalSteps: undefined }],
 			[{ steps, totalSteps: 4 }],
 		]);
 	});
 
-	it("calls each operation at its path under /ax/v1 with the credential's bearer, and returns the body as served", async () => {
+	it("calls each operation at its set endpoint with the credential's bearer, and returns the body as served", async () => {
 		const served = { setId: "s1", anything: { the: "platform sends" } };
 		const { client, requests, asked } = clientOver([
 			{ status: 200, body: served },
@@ -114,15 +114,82 @@ describe("createSetsClient", () => {
 		await client.list();
 		await client.cancel("s1");
 		expect(requests.map((r) => `${r.method} ${r.url.slice(BASE.length)}`)).toEqual([
-			"POST /ax/v1/sets/preview",
-			"POST /ax/v1/sets",
-			"GET /ax/v1/sets/s%201",
-			"GET /ax/v1/sets",
-			"POST /ax/v1/sets/s1/cancel",
+			"POST /studio/v1/sets/preview",
+			"POST /studio/v1/sets",
+			"GET /studio/v1/sets/s%201",
+			"GET /studio/v1/sets",
+			"POST /studio/v1/sets/s1/cancel",
 		]);
 		expect(JSON.parse(requests[0].body ?? "")).toEqual(request);
 		expect(new Set(requests.map((r) => r.authorization))).toEqual(new Set(["Bearer bearer-1"]));
 		expect(asked.renew).toBe(0);
+	});
+
+	it("uses the legacy create once after the canonical scope guard refuses an existing credential", async () => {
+		const { client, requests } = clientOver([
+			{ status: 403, body: { code: "INSUFFICIENT_SCOPE", details: { missing: ["runs:write"] } } },
+			{ status: 201, body: { runId: "r1" } },
+		]);
+		await client.createRun({ goal: "Find pricing" });
+		expect(requests.map((r) => r.url.slice(BASE.length))).toEqual([
+			"/studio/v1/runs",
+			"/ax/v1/runs",
+		]);
+		expect(requests[1].body).toEqual(requests[0].body);
+	});
+
+	it.each([403, 502])("does not retry an ambiguous create after %i", async (status) => {
+		const { client, requests } = clientOver([{ status, body: { code: "UPSTREAM_FAILURE" } }]);
+		await expect(client.createRun({ goal: "Find pricing" })).rejects.toMatchObject({ status });
+		expect(requests).toHaveLength(1);
+	});
+
+	it("uses the legacy agent catalog only after a denial naming the canonical grant", async () => {
+		const { client, requests } = clientOver([
+			{ status: 403, body: { code: "INSUFFICIENT_SCOPE", details: { missing: ["runs:read"] } } },
+			{ status: 200, body: { agents: [] } },
+		]);
+		expect(await client.agents()).toEqual({ agents: [] });
+		expect(requests.map((r) => new URL(r.url).pathname)).toEqual([
+			"/studio/v1/sets/agents",
+			"/ax/v1/agents",
+		]);
+	});
+
+	it("sends a set launch to the old route only after an explicit denial of runs:write", async () => {
+		const { client, requests } = clientOver([
+			{ status: 403, body: { code: "INSUFFICIENT_SCOPE", details: { missing: ["runs:write"] } } },
+			{ status: 201, body: { setId: "set1" } },
+		]);
+		await client.create({ site: "example.com", goals: ["Find docs"] });
+		expect(requests.map((r) => new URL(r.url).pathname)).toEqual([
+			"/studio/v1/sets",
+			"/ax/v1/sets",
+		]);
+		expect(requests[0].body).toBe(requests[1].body);
+	});
+
+	it("reports the Studio grant when neither route admits the credential", async () => {
+		const denied = (scope: string) => ({
+			status: 403,
+			body: { code: "INSUFFICIENT_SCOPE", details: { missing: [scope] } },
+		});
+		const { client, requests } = clientOver([denied("runs:read"), denied("ax.sets:read")]);
+		await expect(client.list()).rejects.toMatchObject({
+			status: 403,
+			payload: denied("runs:read").body,
+		});
+		expect(requests).toHaveLength(2);
+	});
+
+	it.each([403, 502])("never repeats a set launch after an unrelated %i", async (status) => {
+		const { client, requests } = clientOver([
+			{ status, body: { code: "INSUFFICIENT_SCOPE", details: { missing: ["secrets:bind"] } } },
+		]);
+		await expect(
+			client.create({ site: "example.com", goals: ["Find pricing"] }),
+		).rejects.toMatchObject({ status });
+		expect(requests).toHaveLength(1);
 	});
 
 	it("asks the credential for a new bearer, once, when the platform answers 401 (a bearer that ran out while watching)", async () => {
@@ -268,7 +335,9 @@ describe("createSetsClient", () => {
 		const states: string[] = [];
 		await client.follow("s 1", (set) => states.push(set.state), new AbortController().signal);
 		expect(states).toEqual(["running", "complete"]);
-		expect(seen).toEqual([{ url: `${BASE}/ax/v1/sets/s%201/stream`, accept: "text/event-stream" }]);
+		expect(seen).toEqual([
+			{ url: `${BASE}/studio/v1/sets/s%201/stream`, accept: "text/event-stream" },
+		]);
 	});
 
 	it("a stream that cannot be opened rejects with the platform's status, so the caller can read instead", async () => {

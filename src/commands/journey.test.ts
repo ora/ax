@@ -50,7 +50,7 @@ const evidence = {
 	],
 };
 
-function server(refusal?: { status: number; body: { code: string; message: string } }) {
+function server(refusal?: { status: number; body: unknown } | Error, state = evidence.state) {
 	vi.stubEnv("ORA_PLATFORM_URL", "http://localhost:29123");
 	vi.stubEnv("ORA_API_KEY", "ora_sk_local_test");
 	const requests: { method: string; path: string; body?: unknown }[] = [];
@@ -66,17 +66,18 @@ function server(refusal?: { status: number; body: { code: string; message: strin
 			if (path === "/auth/token") return Response.json({ token: "bearer-for-ax" });
 			expect(new Headers(init.headers).get("authorization")).toBe("Bearer bearer-for-ax");
 			switch (path) {
-				case "/ax/v1/runs":
+				case "/studio/v1/runs":
+					if (refusal instanceof Error) throw refusal;
 					if (refusal) return Response.json(refusal.body, { status: refusal.status });
 					return Response.json(created, { status: 201 });
 				case "/ax/v1/sets/run-one":
 					return Response.json({ code: "SET_NOT_FOUND" }, { status: 404 });
-				case "/ax/v1/runs/run-one/stream":
+				case "/studio/v1/runs/run-one/events":
 					return new Response(
 						`event: trajectory\ndata: ${JSON.stringify(evidence.trajectory)}\n\n`,
 					);
-				case "/ax/v1/runs/run-one":
-					return Response.json(evidence);
+				case "/studio/v1/runs/run-one":
+					return Response.json({ ...evidence, state });
 				default:
 					throw new Error(`unexpected request: ${path}`);
 			}
@@ -100,9 +101,9 @@ describe("a standalone evaluation on Ora's front", () => {
 		expect(await journeyCommand(input)).toBe(0);
 		expect(requests.map((r) => r.path)).toEqual([
 			"/auth/token",
-			"/ax/v1/runs",
-			"/ax/v1/runs/run-one/stream",
-			"/ax/v1/runs/run-one",
+			"/studio/v1/runs",
+			"/studio/v1/runs/run-one/events",
+			"/studio/v1/runs/run-one",
 		]);
 		expect(requests[1]).toMatchObject({ method: "POST", body: { goal, agent: "codex" } });
 		expect(JSON.parse(String(stdout.mock.calls[0][0]))).toEqual(evidence);
@@ -167,13 +168,51 @@ describe("a standalone evaluation on Ora's front", () => {
 		expect(requests.filter((r) => r.method === "POST" && r.path.startsWith("/ax/"))).toEqual([]);
 	});
 
+	it.each([
+		["succeeded", 0],
+		["failed", 1],
+		["timeout", 1],
+		["error", 1],
+		["canceled", 1],
+		["queued", 2],
+		["pending", 2],
+		["in_progress", 2],
+	] as const)("returns the %s outcome only when the caller waits", async (state, expected) => {
+		const { requests } = server(undefined, state);
+		expect(await viewRun("run-one", true)).toBe(0);
+		expect(requests.some(({ path }) => path.endsWith("/events"))).toBe(false);
+		expect(await viewRun("run-one", true, 1)).toBe(expected);
+	});
+
+	it.each([
+		new TypeError("connection reset"),
+		new DOMException("deadline", "TimeoutError"),
+		{ status: 503, body: { message: "response unavailable" } },
+		{ status: 408, body: {} },
+		{ status: 201, body: {} },
+	])("points an unconfirmed launch to read-only history", async (failure) => {
+		const { requests } = server(failure);
+		vi.stubEnv("ORA_API_URL", "https://audit.example.test");
+		expect(await journeyCommand(input)).toBe(2);
+		expect(requests.map((r) => r.path)).toEqual(["/auth/token", "/studio/v1/runs"]);
+		for (const [url] of vi.mocked(fetch).mock.calls)
+			expect(new URL(String(url)).origin).toBe("http://localhost:29123");
+		const next = vi
+			.mocked(console.error)
+			.mock.calls.map(([line]) => String(line))
+			.find((line) => line.startsWith("Next:"));
+		expect(next).toContain("GET /studio/v1/runs");
+		expect(next).toContain("ax run view <run-id>");
+		expect(next).not.toContain(input.intent);
+	});
+
 	it("returns a platform refusal without trying another product or creating a second run", async () => {
 		const { requests, stdout } = server({
 			status: 403,
 			body: { code: "PRODUCT_REQUIRED", message: "Access to Ora's front is required." },
 		});
 		expect(await journeyCommand(input)).toBe(2);
-		expect(requests.map((r) => r.path)).toEqual(["/auth/token", "/ax/v1/runs"]);
+		expect(requests.map((r) => r.path)).toEqual(["/auth/token", "/studio/v1/runs"]);
 		expect(JSON.parse(String(stdout.mock.calls[0][0])).code).toBe("PRODUCT_REQUIRED");
 	});
 

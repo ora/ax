@@ -14,6 +14,7 @@ const commandsFor = {
 	setPreview: ["run-set-create"],
 	setCreate: ["run-set-create"],
 	setList: ["run-set-list"],
+	setAgents: ["run-set-agents"],
 	setView: ["run-set-view"],
 	setCancel: ["run-set-cancel"],
 } as const;

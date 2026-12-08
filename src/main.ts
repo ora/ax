@@ -3,7 +3,7 @@ import pc from "picocolors";
 import pkg from "../package.json";
 import { platformBase } from "./api/platform-origins";
 import { resolveBase } from "./api/skills";
-import { SETS_FEATURE, scopeList, TUNNEL_FEATURE } from "./auth/platform-features";
+import { RUNS_FEATURE, scopeList, TUNNEL_FEATURE } from "./auth/platform-features";
 import { withCliUsage } from "./cli-usage";
 import { auditCommand } from "./commands/audit";
 import { deepJourneyCommand } from "./commands/deep-journey";
@@ -18,6 +18,7 @@ import { whoamiCommand } from "./commands/whoami";
 import { loadLocalEnv } from "./env";
 import { frontCommand } from "./front/command";
 import { axCall, type NextStep, placeholder, printNext } from "./report/next-line";
+import { executeRun } from "./run";
 
 const NAME = "ax";
 
@@ -469,7 +470,7 @@ function helpScreen(): string {
 		`    run ${d("<goal>")}      ${d("Run a goal on Ora's front (ax login or ORA_API_KEY)")}`,
 		`    run set create ${d("<goal>... --levels")} ${d("A set of journeys: goals × agents × levels of help, run, graded and counted by ora (needs ax login)")}`,
 		`    run view ${d("<run-id>")}  ${d("Open a standalone run")}`,
-		`    run set list${d("|")}view${d("|")}cancel ${d("Your organization's sets: list them, follow one live (--watch), stop one")}`,
+		`    run set list${d("|")}view${d("|")}cancel ${d("List your sets, follow one live (--watch), or stop one")}`,
 		`    front                ${d("Manage Agent Front (ax login or ORA_API_KEY)")}`,
 		`    skill ${d("[name]")}        ${d("List, print, or install ora's agent skills")}`,
 		`    generate-files ${d("<domain>")} ${d("Draft a domain's agent files: ARD catalog, poppy.json, llms.txt, robots.txt edit, …")}`,
@@ -567,8 +568,9 @@ function helpScreen(): string {
 		`    --json           ${d("Print the set exactly as ora serves it")}`,
 		`    run set view ${d("<id> [--watch] [--wait <minutes>] [--json]")}  ${d("Print a set as it stands, or follow it")}`,
 		`    run set list ${d("[--json]")}    ${d("Your organization's sets, newest first")}`,
+		`    run set agents ${d("[--json]")}  ${d("Agents available for sets")}`,
 		`    run set cancel ${d("<id> [--json]")}  ${d("Stop the runs still going; finished runs keep their results")}`,
-		`    ${d(`a set takes 1 to 5 goals, 1 to 4 agents, 1 to 10 repeats and at most 200 runs; needs ax login, or ORA_API_KEY: ${scopeList(SETS_FEATURE)}`)}`,
+		`    ${d(`a set takes 1 to 5 goals, 1 to 4 agents, 1 to 10 repeats and at most 200 runs; needs ax login, or ORA_API_KEY: ${scopeList(RUNS_FEATURE)}`)}`,
 		`    ${d("exit codes: 0 a report printed, or the question was declined · 2 usage or a refusal before launch · 3 the API failed · 130 Ctrl-C")}`,
 		"",
 		...workflowLines(),
@@ -636,4 +638,11 @@ const main = () =>
 		},
 	});
 
-withCliUsage(pkg.version, process.argv.slice(2), main);
+const args = process.argv.slice(2);
+if (args[0] === "run") {
+	void withCliUsage(pkg.version, args, () => executeRun(args.slice(1))).then((code) => {
+		process.exitCode = code;
+	});
+} else {
+	withCliUsage(pkg.version, args, main);
+}
