@@ -29,7 +29,7 @@ Commands:
 - **`audit <url>`** — run ora's hosted agent-readiness audit against a site: live progress, then a layered report of what passed, what's broken, and ora's ranked list of the highest-impact fixes (or `--json` for the raw contract payload). No account or API key needed. Gate CI with `--min-score`.
 - **`webmcp-audit <url>`** — audit a page's `document.modelContext` tools in a real browser. Works on any http(s) URL, localhost included, so you can check a surface before you publish it. Measures the page the way ora's capture worker does and has ora score it; nothing is stored, published, or ranked.
 - **`journey --domain <site>`** — run a real AI agent at a site on one of ora's curated tasks through the public journey API: no key, no workspace. A partner API key unlocks a goal of your own and a larger allowance. `ax deep-journey <url>` is a supported alias.
-- **`run "<goal>"`** — run one evaluation on Ora's front. For multiple goals, harnesses or repeats use [`ax run set create`](#evaluation-sets). Both require a sign-in or API key for Ora's front.
+- **`run "<goal>"`** — run one evaluation on Ora's front. For multiple goals, harnesses or repeats use [`ax run set create`](#evaluation-sets). Either can start from a [request document](#request-documents) (`-f run.yaml`) that also sets the agent's parameters and prepares its workspace: a repository, a script, packages, MCP servers, skills and secrets. `ax run validate` checks one before anything starts. Both require a sign-in or API key for Ora's front.
 - **`secrets list|create|delete`** — your organization's named secrets on Ora's front, which a [request document](#request-documents) names under `setup.secrets`. A value is read from a hidden prompt or stdin, never the command line, and never shown again. [Secrets](#secrets).
 - **`front`** — create sites, configure website connections, and manage an existing Front. [Site management guide](#manage-an-agent-front-site).
 - **`skill [name]`** — list, print, or install ora's agent skills, digest-verified from the public registry.
@@ -644,7 +644,7 @@ agent: claude-code
 params:
   reasoningEffort: medium
 setup:
-  secrets:                     # environment variable -> the NAME of a secret in your organization (ax secrets create)
+  secrets:                     # variable name -> the name of a secret in your organization
     LINEAR_API_KEY: linear-api-key
     LINEAR_API_KEY_MCP: linear-api-key   # the same secret, under the name the MCP server reads
   repo:
@@ -661,13 +661,29 @@ setup:
       headers:
         Authorization: Bearer ${LINEAR_API_KEY_MCP}
   skills: [issue-triage]       # one of your Studio skills by its slug, or builtin:<id>
-  env: [LINEAR_API_KEY]        # secrets the agent itself can read: never a name an MCP server reads too
+  env: [LINEAR_API_KEY]        # given to the agent itself as an environment variable
 ```
 
-The first line points editors that speak the YAML language server at the schema, so fields complete and are checked as you type. Secrets are always named, never written out: ora reads their values from your organization. Create one in Studio (Settings → Secrets) or with [`ax secrets create`](#secrets); a skill is added in Studio (Settings → Agent tools) and named by its slug. Which `params` and setup parts an agent takes is in `ax run set agents --json` (`capabilities`).
+The first line points editors that speak the YAML language server at the schema, so fields complete and are checked as you type. `params` are the agent's model parameters (`reasoningEffort`, `temperature`, …), and `setup` is everything prepared before it starts:
+
+| Field | What it prepares |
+|---|---|
+| `secrets` | Maps a variable name to the name of one of your organization's secrets. Every other field names the variable; a document never holds a value. |
+| `repo` | A git repository (`url`, `ref`, and optionally `path`, `subpath`, and a `token` variable for a private one), cloned into the workspace. A set clones it once for all of its variants. |
+| `script` | A script (`run`, or `file` beside the document) run after the clone and the package installs, with its own `timeout` and the `secrets` it reads. If it fails, the run ends before the agent starts and is not counted against the agent. |
+| `packages` | `npm` and `pip` packages at exact versions, installed onto the agent's `PATH`. |
+| `mcp` | MCP servers, each with its own `name`: a remote one by `url` (with `headers`), or a local one started from an npm `package` at an exact version. |
+| `skills` | One of your Studio skills by its slug, or `builtin:<id>`. A set takes `builtin:` skills only. |
+| `env` | Variables from `secrets` given to the agent itself. A variable an MCP server reads can't also be one of these: give the server its own name for the same secret, as above. |
+
+Secrets are created in Studio (Settings → Secrets) or with [`ax secrets create`](#secrets); skills are added in Studio (Settings → Agent tools). Not every agent takes every part: `ax run set agents --json` lists each agent's `capabilities`, and a document that asks for more is refused, naming the field.
 
 - **Flags override the document.** `--domain` replaces `site`, `--agent` replaces `agent` (a set's `agents`), and `--agents`, `--model`, `--levels`, `--brand`, `--docs`, `--exact` and `--repeat` replace their fields. A goal typed replaces `goal`; goals typed replace a set's `goals`. ax checks only which command a document is for: one with `goals`, `variants` or a list of `agents` is a set, and `ax run` refuses it (exit `2`, naming `ax run set create -f <file>`); one with `goal` is a single run, and the set command refuses it. Every other field is ora's to accept or refuse.
-- **Local references are resolved before sending.** `setup.script.file` (and a variant's) is read relative to the document (the working directory for stdin) and sent as `run`, its `runtime` taken from the extension when the document names none (`.sh`/`.bash` bash, `.js`/`.mjs`/`.cjs` javascript, `.py` python, anything else bash); giving both `file` and `run` is a usage error. A `setup.repo.ref` that is a branch or tag rather than a full commit is pinned to its commit with your own git (`git ls-remote`, no prompt, 15 s), which is what lets a private repository's branch work: ora never reads a secret's value, so it cannot list a private repository's refs. When git is missing or cannot read the repository, the ref is sent as written and ora resolves a public repository itself. An annotated tag is pinned to the commit it names. A repository address with a username or password in it is refused before git runs: name a secret in `repo.token` instead. A skill naming a local folder (`./`, `../`, `/`, `~/`) is refused: uploading local skill folders is not supported yet, so add the skill in Studio (Settings → Agent tools) and name it by its slug.
+- **Local references are resolved before sending.**
+  - A `script.file` (a variant's too) is read relative to the document, or the working directory for stdin, and sent as `run`. Its `runtime` comes from the extension when the document names none: `.sh`/`.bash` bash, `.js`/`.mjs`/`.cjs` javascript, `.py` python, anything else bash. Giving both `file` and `run` is a usage error.
+  - A `repo.ref` that is a branch or tag is pinned to its commit with your own git (`git ls-remote`, no prompt, 15 s). That is what lets a private repository's branch work: ora never reads a secret's value, so it cannot list a private repository's refs. An annotated tag is pinned to the commit it points to. When git is missing or cannot read the repository, the ref is sent as written and ora resolves a public repository itself.
+  - A repository address with a username or password in it is refused before git runs, and never printed: name a secret in `repo.token` instead.
+  - A skill naming a local folder (`./`, `../`, `/`, `~/`) is refused: uploading a skill folder is not supported yet, so add the skill in Studio and name it by its slug.
 - **`--print-body`** prints the resolved body on stdout and sends nothing: what `ax run -f` or `ax run set create -f` would send, flags included.
 - **`ax run validate`** sends the document to `POST /studio/v1/runs/preview` or `POST /studio/v1/sets/preview` (by its shape, or `--set`) and prints what ora made of it: the agent a bare harness means, the setup, ora's notes and, for a set, the planned run count. `--json` prints ora's answer as served. Exit `0` ora accepts it · `2` ora refuses it (400/422, its reasons printed), the document cannot be read, or a set would start more runs than a set may · `3` any other API failure.
 - **`ax run init`** never overwrites a file (exit `2`). **`ax run schema`** prints the schema from `${ORA_PLATFORM_URL}/studio/v1/schemas/run.json` (or `set.json`), which needs no sign-in; exit `3` when it cannot be fetched.
