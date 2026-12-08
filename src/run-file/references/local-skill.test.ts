@@ -10,7 +10,7 @@ describe("localSkills", () => {
 			// The ora CLI says the same, character for character: a parity script compares the two.
 			await expect(localSkills.resolve(setup, contextFor())).rejects.toHaveProperty(
 				"message",
-				`setup.skills: "${folder}" is a local folder. Uploading local skill folders is not supported yet: add the skill in Studio (Settings → Skills) and name it here by its slug instead.`,
+				`setup.skills: "${folder}" is a local folder. Uploading local skill folders is not supported yet: add the skill in Studio (Settings → Agent tools) and name it here by its slug instead.`,
 			);
 		},
 	);

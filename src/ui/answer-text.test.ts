@@ -1,0 +1,67 @@
+import { describe, expect, it } from "vitest";
+import { type AnswerPalette, answerRows } from "./answer-text";
+
+// Paints that leave visible marks, so a test can see exactly what each piece was drawn as.
+const MARKED: AnswerPalette = {
+	bold: (text) => `<b>${text}</b>`,
+	code: (text) => `<c>${text}</c>`,
+	block: (text) => `<k>${text}</k>`,
+};
+
+// The answer of a live run on 2026-12-08, as the agent wrote it.
+const ANSWER = [
+	"Here are the results:",
+	"",
+	"**1) SETUP_MARKER.txt:**",
+	"setup ran at 18:41:49",
+	"",
+	"**3) cowsay moo output:**",
+	"```",
+	" _____",
+	"< moo >",
+	"",
+	"        \\   ^__^ **not bold**",
+	"```",
+	"",
+	"## DeepWiki",
+	"Run `cowsay moo` to see it again.",
+].join("\n");
+
+describe("answerRows", () => {
+	it("draws bold, headings, inline code and a fenced block, and drops the marks", () => {
+		expect(answerRows(ANSWER, MARKED)).toEqual([
+			"Here are the results:",
+			"",
+			"<b>1) SETUP_MARKER.txt:</b>",
+			"setup ran at 18:41:49",
+			"",
+			"<b>3) cowsay moo output:</b>",
+			"<k> _____</k>",
+			"<k>< moo ></k>",
+			"",
+			"<k>        \\   ^__^ **not bold**</k>",
+			"",
+			"<b>DeepWiki</b>",
+			"Run <c>cowsay moo</c> to see it again.",
+		]);
+	});
+
+	it("never reads bold inside inline code", () => {
+		expect(answerRows("use `**kwargs` here", MARKED)).toEqual(["use <c>**kwargs</c> here"]);
+	});
+
+	it("keeps a block open to the end when its fence never closes", () => {
+		expect(answerRows("before\n```\n**inside**", MARKED)).toEqual(["before", "<k>**inside**</k>"]);
+	});
+
+	it("leaves lists, single stars and links as written", () => {
+		const text = "- one\n* two\n2 * 3 = 6\n[docs](https://acme.dev)";
+		expect(answerRows(text, MARKED)).toEqual(text.split("\n"));
+	});
+
+	it("drops the bytes that would drive the terminal", () => {
+		expect(answerRows("hi\u001b]0;pwned\u0007 **there**", MARKED)).toEqual([
+			"hi ]0;pwned  <b>there</b>",
+		]);
+	});
+});

@@ -38,7 +38,7 @@ setup:
   # repo:
   #   url: https://github.com/acme/linear-scripts
   #   ref: main
-  # Skills: one of your Studio skills by its slug (Settings → Skills), or builtin:<id>.
+  # Skills: one of your Studio skills by its slug (Settings → Agent tools), or builtin:<id>.
   # skills: [issue-triage]
 `;
 

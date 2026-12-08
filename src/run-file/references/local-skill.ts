@@ -15,7 +15,7 @@ export const localSkills: SetupReference = {
 		const folder = skills.find((skill) => typeof skill === "string" && LOCAL_FOLDER.test(skill));
 		if (folder !== undefined)
 			throw new RunFileError(
-				`${context.where}.skills: "${folder}" is a local folder. Uploading local skill folders is not supported yet: add the skill in Studio (Settings → Skills) and name it here by its slug instead.`,
+				`${context.where}.skills: "${folder}" is a local folder. Uploading local skill folders is not supported yet: add the skill in Studio (Settings → Agent tools) and name it here by its slug instead.`,
 			);
 		return setup;
 	},

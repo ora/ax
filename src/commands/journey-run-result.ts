@@ -1,6 +1,7 @@
 import pc from "picocolors";
 import { runIsLive, type StandaloneEvidence, type TranscriptEntry } from "../api/standalone";
-import { plain, plainLines, stdoutWidth } from "../ui/ansi";
+import { plain, stdoutWidth } from "../ui/ansi";
+import { answerRows } from "../ui/answer-text";
 import { buildJourneyTree, drawJourneyTree, journeySummary } from "../ui/graph";
 
 const wide = () => stdoutWidth(60, 120);
@@ -32,7 +33,7 @@ function outcomeLines(run: StandaloneEvidence): string[] {
 
 /**
  * What the agent answered: the transcript's last assistant message that is not reasoning. The graph shows
- * reasoning one line at a time; the answer is what the run was for, so it is printed whole.
+ * reasoning one line at a time; the answer is what the run was for, so it is printed whole, its Markdown drawn.
  */
 export function finalAnswer(
 	transcript: readonly TranscriptEntry[] | undefined,
@@ -52,9 +53,7 @@ function answerLines(run: StandaloneEvidence): string[] {
 	return [
 		"",
 		`  ${pc.bold("Answer")}`,
-		...plainLines(answer)
-			.split("\n")
-			.map((line) => (line.trim() ? `    ${line}` : "")),
+		...answerRows(answer).map((row) => (row.trim() ? `    ${row}` : "")),
 	];
 }
 
