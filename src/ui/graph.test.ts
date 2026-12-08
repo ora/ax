@@ -162,3 +162,53 @@ describe("drawJourneyTree", () => {
 		}
 	});
 });
+
+// A run with a setup, as ora serves it: the agent reads files, runs a command and calls an MCP tool. No step
+// carries a URL, only the tool's name (captured from a live run on 2026-12-08).
+const SETUP_RUN: JourneyStep[] = [
+	{ id: 0, type: "text", kind: "reasoning", text: "Four things to do." },
+	{ id: 2, type: "tool_call", tool: "Read", action: "bash_fs", duration_ms: 100 },
+	{ id: 3, type: "tool_call", tool: "Bash", action: "bash_fs", duration_ms: 100 },
+	{ id: 4, type: "tool_call", tool: "Skill", action: "bash_fs", duration_ms: 100 },
+	{
+		id: 6,
+		type: "tool_call",
+		tool: "mcp__deepwiki__ask_wiki_question",
+		action: "bash_fs",
+		duration_ms: 200,
+	},
+];
+
+describe("a run that never visits a page", () => {
+	it("names each box by its tool, never '?'", () => {
+		const labels = buildJourneyTree(SETUP_RUN, GOAL, true).root.children.map((node) => node.label);
+		expect(labels).toEqual(["Read", "Bash", "Skill", "mcp__deepwiki__ask_wiki_question"]);
+	});
+
+	it("gives a read the page icon and every other tool the wrench, not the globe", () => {
+		const icons = buildJourneyTree(SETUP_RUN, GOAL, true).root.children.map((node) => node.icon);
+		expect(icons).toEqual(["📄", "🔧", "🔧", "🔧"]);
+	});
+
+	it("keeps the globe and the host for a step that has a URL", () => {
+		const fetch: JourneyStep = {
+			id: 1,
+			type: "tool_call",
+			tool: "browse",
+			input_display: "https://acme.dev/docs",
+		};
+		const [node] = buildJourneyTree([fetch], GOAL, true).root.children;
+		expect(node.icon).toBe("🌐");
+		expect(node.label).toBe("acme.dev/docs");
+	});
+
+	it("keeps the boxes column-aligned with the wrench", () => {
+		const rows = drawJourneyTree(buildJourneyTree(SETUP_RUN, GOAL, true)).map(plain);
+		for (let i = 0; i < rows.length; i++) {
+			const opensAt = rows[i].indexOf("╭");
+			if (opensAt === -1) continue;
+			expect(rows[i + 2].indexOf("╯")).toBe(rows[i].indexOf("╮"));
+			expect(rows[i + 1].lastIndexOf("│")).toBe(rows[i].indexOf("╮"));
+		}
+	});
+});
