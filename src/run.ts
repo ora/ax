@@ -145,6 +145,7 @@ export const runUsage = () =>
 		"",
 		"Sign in to Ora's front with ax login or set ORA_API_KEY. Omit agent selection to use your plan’s default agent.",
 		"Set creation previews the run count and asks before launching. Use --yes to confirm.",
+		"Single runs and watched run views exit 0 on success, 1 on another terminal state, 2 on error or still active, and 130 on Ctrl-C.",
 	].join("\n");
 
 export async function executeRun(args: string[]): Promise<number> {

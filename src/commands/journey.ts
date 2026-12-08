@@ -55,9 +55,8 @@ function launchFailure(input: JourneyCommandInput, cause: unknown): CommandError
 		...(input.model ? ["--model", input.model] : []),
 		...jsonWords(input),
 	]);
-	const otherwise = "with no goal, ax journey --domain <site> runs one of ora's curated tasks free";
 	return (
-		credentialFailure(cause, { retry, otherwise }) ?? {
+		credentialFailure(cause, { retry }) ?? {
 			code: "PLATFORM_ERROR",
 			message: cause instanceof Error ? cause.message : String(cause),
 			next: launchMayHaveStarted(cause)
@@ -74,6 +73,11 @@ function defaultRunClient(signal: AbortSignal, credentials = platformCredentials
 		credential: credentials.chain.resolve(base, RUNS_FEATURE),
 		signal,
 	});
+}
+
+function runExitCode(run: StandaloneRun): number {
+	if (runIsLive(run)) return 2;
+	return run.state === "succeeded" ? 0 : 1;
 }
 
 /** Create once, follow the native run stream, then read the same run’s stored evidence. */
@@ -101,12 +105,13 @@ export async function journeyCommand(
 			waitMinutes: DEFAULT_WAIT_MINUTES,
 		});
 		printRun(evidence, input.json);
-		if (runIsLive(evidence)) {
+		const exit = runExitCode(evidence);
+		if (exit === 2) {
 			printNext(runViewStep(created.runId, input.json), { stderr: true });
-			return 2;
+		} else {
+			printNext(resultNext(input), { stderr: input.json });
 		}
-		printNext(resultNext(input), { stderr: input.json });
-		return evidence.state === "succeeded" ? 0 : 1;
+		return exit;
 	} catch (cause) {
 		if (interrupt.signal.aborted) {
 			printNext(
@@ -145,7 +150,7 @@ export async function viewRun(runId: string, json: boolean, waitMinutes?: number
 				? await watchRun(client, run, { json, waitMinutes, interrupt: interrupt.signal })
 				: run;
 		printRun(evidence, json);
-		return 0;
+		return waitMinutes === undefined ? 0 : runExitCode(evidence);
 	} catch (cause) {
 		if (interrupt.signal.aborted) return INTERRUPTED;
 		const next = runViewStep(runId, json);

@@ -50,7 +50,7 @@ const evidence = {
 	],
 };
 
-function server(refusal?: { status: number; body: unknown } | Error) {
+function server(refusal?: { status: number; body: unknown } | Error, state = evidence.state) {
 	vi.stubEnv("ORA_PLATFORM_URL", "http://localhost:29123");
 	vi.stubEnv("ORA_API_KEY", "ora_sk_local_test");
 	const requests: { method: string; path: string; body?: unknown }[] = [];
@@ -77,7 +77,7 @@ function server(refusal?: { status: number; body: unknown } | Error) {
 						`event: trajectory\ndata: ${JSON.stringify(evidence.trajectory)}\n\n`,
 					);
 				case "/studio/v1/runs/run-one":
-					return Response.json(evidence);
+					return Response.json({ ...evidence, state });
 				default:
 					throw new Error(`unexpected request: ${path}`);
 			}
@@ -166,6 +166,22 @@ describe("a standalone evaluation on Ora's front", () => {
 		expect(result.runId).toBe("run-one");
 		expect(result).not.toHaveProperty("setId");
 		expect(requests.filter((r) => r.method === "POST" && r.path.startsWith("/ax/"))).toEqual([]);
+	});
+
+	it.each([
+		["succeeded", 0],
+		["failed", 1],
+		["timeout", 1],
+		["error", 1],
+		["canceled", 1],
+		["queued", 2],
+		["pending", 2],
+		["in_progress", 2],
+	] as const)("returns the %s outcome only when the caller waits", async (state, expected) => {
+		const { requests } = server(undefined, state);
+		expect(await viewRun("run-one", true)).toBe(0);
+		expect(requests.some(({ path }) => path.endsWith("/events"))).toBe(false);
+		expect(await viewRun("run-one", true, 1)).toBe(expected);
 	});
 
 	it.each([
