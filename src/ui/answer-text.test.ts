@@ -46,6 +46,16 @@ describe("answerRows", () => {
 		]);
 	});
 
+	it("leaves double underscores inside an identifier as written, and still reads __bold__ on its own", () => {
+		expect(answerRows("Set WORKER__HTTP__PORT to 3000", MARKED)).toEqual([
+			"Set WORKER__HTTP__PORT to 3000",
+		]);
+		expect(answerRows("__bold__ word", MARKED)).toEqual(["<b>bold</b> word"]);
+		expect(answerRows("snake__case__name and **star**", MARKED)).toEqual([
+			"snake__case__name and <b>star</b>",
+		]);
+	});
+
 	it("never reads bold inside inline code", () => {
 		expect(answerRows("use `**kwargs` here", MARKED)).toEqual(["use <c>**kwargs</c> here"]);
 	});

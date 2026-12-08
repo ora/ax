@@ -6,11 +6,11 @@ import type { RunCliContext } from "./context";
 import { agent, documentInput, output, text } from "./options";
 import { printBody } from "./print-body";
 
-/** `ax run "<goal>"` or `ax run -f <file> ["<goal>"]`: one run, started on Ora's front. */
-export async function singleRunCommand(
-	rawArgs: string[],
-	_context: RunCliContext,
-): Promise<number> {
+/**
+ * `ax run`'s words read: the document named (`-f`), the goal and flags typed (beside `-f`, its overrides),
+ * and how to answer. One reading, so a suggested call can be read back exactly as the person's was.
+ */
+export function singleRunArgs(rawArgs: string[]) {
 	const { values, positionals } = parseArgs({
 		args: rawArgs,
 		allowPositionals: true,
@@ -38,6 +38,15 @@ export async function singleRunCommand(
 		agent: values.agent?.trim() ?? values.harness,
 		model: values.model,
 	};
+	return { file, typed, json: Boolean(values.json), printBody: Boolean(values["print-body"]) };
+}
+
+/** `ax run "<goal>"` or `ax run -f <file> ["<goal>"]`: one run, started on Ora's front. */
+export async function singleRunCommand(
+	rawArgs: string[],
+	_context: RunCliContext,
+): Promise<number> {
+	const { file, typed, json, printBody: printOnly } = singleRunArgs(rawArgs);
 	const document =
 		file === undefined
 			? undefined
@@ -49,8 +58,9 @@ export async function singleRunCommand(
 						agent: typed.agent,
 						model: typed.model,
 					}),
+					typed,
 				};
-	if (values["print-body"])
+	if (printOnly)
 		return printBody(document?.request ?? standaloneRequestOf(typed), ["run", ...rawArgs]);
 	const request = document?.request;
 	return journeyCommand({
@@ -61,7 +71,7 @@ export async function singleRunCommand(
 					domain: typeof request.site === "string" ? request.site : undefined,
 				}
 			: {}),
-		json: Boolean(values.json),
+		json,
 		document,
 	});
 }

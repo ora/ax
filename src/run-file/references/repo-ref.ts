@@ -1,3 +1,4 @@
+import { RunFileError } from "../run-file-error";
 import { commitOf, isFullCommit } from "./git";
 import { isRecord, type SetupReference } from "./reference";
 
@@ -8,25 +9,48 @@ import { isRecord, type SetupReference } from "./reference";
 
 const isHttps = (url: string): boolean => URL.canParse(url) && new URL(url).protocol === "https:";
 
+/**
+ * A repository address with a username or password in it. That credential would reach git, every line
+ * that names the address and the request (where the run keeps it), so the document is refused first, in
+ * words that never repeat the address. A private repository's token is named in `repo.token` instead.
+ */
+const carriesCredential = (url: string): boolean => {
+	if (!URL.canParse(url)) return false;
+	const parsed = new URL(url);
+	return parsed.username !== "" || parsed.password !== "";
+};
+
+/** How a line names a repository: its host and path, never a credential, a query or a fragment. */
+const shown = (url: string): string => {
+	const parsed = new URL(url);
+	return `${parsed.host}${parsed.pathname}`;
+};
+
 export const repoRef: SetupReference = {
 	async resolve(setup, context) {
 		const repo = setup.repo;
-		if (!isRecord(repo) || typeof repo.url !== "string" || typeof repo.ref !== "string")
-			return setup;
+		if (!isRecord(repo) || typeof repo.url !== "string") return setup;
+		const where = `${context.where}.repo`;
+		if (carriesCredential(repo.url))
+			throw new RunFileError(
+				`${where}.url: a repository address must not carry a username or password. Name a secret in repo.token instead.`,
+			);
+		if (typeof repo.ref !== "string") return setup;
 		const ref = repo.ref.trim();
 		// Only an https URL goes to git, and never a word git would read as an option.
 		if (!ref || isFullCommit(ref) || ref.startsWith("-") || !isHttps(repo.url)) return setup;
-		const where = `${context.where}.repo`;
 		const listing = await context.git.lsRemote(repo.url, ref);
 		if (listing === null) {
 			context.note(
-				`${where}: git could not read ${repo.url}, so "${ref}" is sent as written (ora resolves a public repository's branch or tag itself).`,
+				`${where}: git could not read ${shown(repo.url)}, so "${ref}" is sent as written (ora resolves a public repository's branch or tag itself).`,
 			);
 			return setup;
 		}
 		const commit = commitOf(listing, ref);
 		if (!commit) {
-			context.note(`${where}: ${repo.url} has no branch or tag "${ref}"; it is sent as written.`);
+			context.note(
+				`${where}: ${shown(repo.url)} has no branch or tag "${ref}"; it is sent as written.`,
+			);
 			return setup;
 		}
 		context.note(`${where}: "${ref}" is commit ${commit}.`);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fakeGit } from "../memory-deps.test-support";
+import { RunFileError } from "../run-file-error";
 import { contextFor } from "./context.test-support";
 import { commitOf } from "./git";
 import { repoRef } from "./repo-ref";
@@ -54,6 +55,38 @@ describe("repoRef", () => {
 		const git = fakeGit(`${SHA_MAIN}\trefs/heads/main\n`);
 		await repoRef.resolve(repo("main", "ext::sh -c touch% /tmp/x"), contextFor({}, git));
 		expect(git.lsRemote).not.toHaveBeenCalled();
+	});
+
+	// A synthetic credential: it must reach neither git, nor a line, nor the refusal.
+	const CREDENTIAL = "s3cr3t-token";
+	const REFUSAL =
+		"setup.repo.url: a repository address must not carry a username or password. Name a secret in repo.token instead.";
+
+	it("refuses an address that carries a username and password, before git and without repeating it", async () => {
+		const git = fakeGit(`${SHA_MAIN}\trefs/heads/main\n`);
+		const context = contextFor({}, git);
+		const url = `https://ci:${CREDENTIAL}@github.com/acme/app`;
+		const error = await repoRef.resolve(repo("main", url), context).catch((e: unknown) => e);
+		expect(error).toBeInstanceOf(RunFileError);
+		expect((error as Error).message).toBe(REFUSAL);
+		expect(git.lsRemote).not.toHaveBeenCalled();
+		expect(context.notes.join("\n")).not.toContain(CREDENTIAL);
+	});
+
+	it("refuses a token written as the username, even beside a full commit git is never asked about", async () => {
+		const git = fakeGit();
+		const url = `https://${CREDENTIAL}@github.com/acme/app`;
+		await expect(repoRef.resolve(repo(SHA_TAG_COMMIT, url), contextFor({}, git))).rejects.toThrow(
+			REFUSAL,
+		);
+		expect(git.lsRemote).not.toHaveBeenCalled();
+	});
+
+	it("names a repository by its host and path in a line, never its query", async () => {
+		const context = contextFor({}, fakeGit(null));
+		await repoRef.resolve(repo("main", `${REPO_URL}?private_token=${CREDENTIAL}`), context);
+		expect(context.notes[0]).toContain("git could not read github.com/acme/private-app,");
+		expect(context.notes.join("\n")).not.toContain(CREDENTIAL);
 	});
 
 	it("never hands git a ref it would read as an option", async () => {

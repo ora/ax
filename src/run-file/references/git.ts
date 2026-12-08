@@ -1,11 +1,13 @@
 import { execFile } from "node:child_process";
 
-// Asking git which commit a branch or tag names, without a shell: `git ls-remote -- <url> <ref>`
-// with the person's own git and credential helpers, never a prompt (no terminal to answer it on).
+// Asking git which commit a branch or tag names, without a shell: `git ls-remote -- <url> <ref> <ref>^{}`
+// with the person's own git and credential helpers, never a prompt (no terminal to answer it on). The
+// second pattern is load-bearing: git lists an annotated tag's commit (`refs/tags/v1^{}`) only when a
+// pattern names it, and without it a tag would be pinned to the tag object instead of its commit.
 
 /** Runs `git ls-remote`; the real one is git on this machine, tests hand in their own. */
 export interface GitRunner {
-	/** What `git ls-remote <url> <ref>` printed, or null when git is missing or it failed. */
+	/** What `git ls-remote <url> <ref> <ref>^{}` printed, or null when git is missing or it failed. */
 	lsRemote(url: string, ref: string): Promise<string | null>;
 }
 
@@ -16,7 +18,7 @@ export const nodeGit: GitRunner = {
 		new Promise((resolve) => {
 			execFile(
 				"git",
-				["ls-remote", "--", url, ref],
+				["ls-remote", "--", url, ref, `${ref}^{}`],
 				{
 					timeout: LS_REMOTE_TIMEOUT_MS,
 					maxBuffer: 4 * 1024 * 1024,

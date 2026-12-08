@@ -43,6 +43,7 @@ describe("runInit", () => {
 		runInit({ path, set: false, origin: ORIGIN });
 		expect(parse(readFileSync(path, "utf8")).setup.secrets).toEqual({
 			LINEAR_API_KEY: "linear-api-key",
+			LINEAR_API_KEY_MCP: "linear-api-key",
 		});
 	});
 

@@ -17,8 +17,10 @@ params:
 setup:
   # Environment variable name -> the NAME of a secret in your organization on Ora's front (never a value).
   # Create one in Studio under Settings → Secrets (or from this CLI), then name it here.
+  # One secret under two names: one variable is never set twice, so the agent and the MCP server each get their own.
   secrets:
     LINEAR_API_KEY: linear-api-key
+    LINEAR_API_KEY_MCP: linear-api-key
   # Prepared before the agent starts. Instead of run, file: ./setup.sh reads a script from beside this document.
   script:
     run: |
@@ -31,7 +33,7 @@ setup:
     - name: linear
       url: https://mcp.linear.app/mcp
       headers:
-        Authorization: Bearer \${LINEAR_API_KEY}
+        Authorization: Bearer \${LINEAR_API_KEY_MCP}
   # Secrets the agent itself can read, by environment variable name.
   env: [LINEAR_API_KEY]
   # A repository checked out first. A branch or tag is pinned to its commit with your git when it can read it.

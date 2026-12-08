@@ -19,7 +19,10 @@ const DEFAULT_PALETTE: AnswerPalette = { bold: pc.bold, code: pc.cyan, block: pc
 const FENCE = /^\s*(```|~~~)/;
 const HEADING = /^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$/;
 
-/** One line of prose: inline code first (its contents are never read as bold), then bold. */
+/**
+ * One line of prose: inline code first (its contents are never read as bold), then bold. As in Markdown, `__`
+ * neither opens nor closes inside a word, so an identifier such as WORKER__HTTP__PORT is left as written.
+ */
 function inline(line: string, paint: AnswerPalette): string {
 	return line
 		.split(/(`[^`\n]+`)/)
@@ -27,7 +30,7 @@ function inline(line: string, paint: AnswerPalette): string {
 			part.length > 2 && part.startsWith("`") && part.endsWith("`")
 				? paint.code(part.slice(1, -1))
 				: part.replace(
-						/\*\*([^*\n]+)\*\*|__([^_\n]+)__/g,
+						/\*\*([^*\n]+)\*\*|(?<![\p{L}\p{N}_])__([^_\n]+)__(?![\p{L}\p{N}_])/gu,
 						(_whole, star?: string, under?: string) => paint.bold(star ?? under ?? ""),
 					),
 		)

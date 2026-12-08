@@ -27,10 +27,14 @@ export interface JourneyCommandInput {
 	json: boolean;
 	/**
 	 * The request document (`ax run -f`) this run was built from, and the body it resolved to: sent as it is,
-	 * in place of the request the fields above make, and named in the calls a result or a failure suggests.
+	 * in place of the request the fields above make, and named in the calls a result or a failure suggests,
+	 * with every goal and flag typed beside it (`typed`), so following one starts the same run.
 	 */
-	document?: { file: string; request: StandaloneRequest };
+	document?: { file: string; request: StandaloneRequest; typed?: TypedRun };
 }
+
+/** The goal and flags typed on the command line; beside `-f`, what overrides the document. */
+export type TypedRun = Partial<Pick<JourneyCommandInput, "intent" | "domain" | "agent" | "model">>;
 
 /** The request the typed goal and flags make: only the fields given. */
 export function standaloneRequestOf(
@@ -44,16 +48,24 @@ export function standaloneRequestOf(
 	};
 }
 
-/** The same run again: the document it came from, or the goal and flags typed. */
-function sameRun(input: JourneyCommandInput): string[] {
-	if (input.document) return ["run", "-f", input.document.file];
+/** The goal and flags typed, as the words that type them again. */
+function typedWords(typed: TypedRun): string[] {
 	return [
-		"run",
-		input.intent,
-		...(input.domain ? ["--domain", input.domain] : []),
-		...(input.agent ? [input.model ? "--harness" : "--agent", input.agent] : []),
-		...(input.model ? ["--model", input.model] : []),
+		...(typed.intent ? [typed.intent] : []),
+		...(typed.domain ? ["--domain", typed.domain] : []),
+		...(typed.agent ? [typed.model ? "--harness" : "--agent", typed.agent] : []),
+		...(typed.model ? ["--model", typed.model] : []),
 	];
+}
+
+/**
+ * The same run again: the document it came from with every goal and flag typed beside it, or the goal and
+ * flags typed. Following it starts the run this one was, never one the document alone would make.
+ */
+export function sameRun(input: JourneyCommandInput): string[] {
+	if (input.document)
+		return ["run", "-f", input.document.file, ...typedWords(input.document.typed ?? {})];
+	return ["run", ...typedWords(input)];
 }
 
 /** A caller reading JSON keeps reading JSON on the next call. */
@@ -67,9 +79,9 @@ function resultNext(input: JourneyCommandInput): NextStep {
 			why: "the readiness audit: which checks explain what the agent hit",
 		};
 	}
-	const run = input.document ? ["run", "-f", input.document.file] : ["run", input.intent];
+	// No site, so none was typed: the same run, with one named.
 	return {
-		call: axCall([...run, "--domain", placeholder("domain"), ...jsonWords(input)]),
+		call: axCall([...sameRun(input), "--domain", placeholder("domain"), ...jsonWords(input)]),
 		why: "name the site so the run can be traced back to it",
 	};
 }
