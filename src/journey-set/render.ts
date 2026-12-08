@@ -21,7 +21,10 @@ const levelWords = (_preview: SetPreview, level: PreviewRow): string =>
 /** What a variant changes: whether it is the baseline, and which parts of the set's setup it changes. */
 function variantWords(preview: SetPreview, row: PreviewRow): string {
 	const variant = preview.variants?.find((each) => each.key === row.key);
-	const parts = [...(variant?.baseline ? ["baseline"] : []), ...changedSetupParts(variant?.setup, preview.setup)];
+	const parts = [
+		...(variant?.baseline ? ["baseline"] : []),
+		...changedSetupParts(variant?.setup, preview.setup),
+	];
 	return parts.length > 0 ? parts.join(", ") : "the set's own setup";
 }
 

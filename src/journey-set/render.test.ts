@@ -205,7 +205,13 @@ describe("a set that compares variants", () => {
 		],
 		setup: shared,
 		variants: [
-			{ key: "plain", label: "Without MCP", baseline: true, agents: ["claude-code"], setup: shared },
+			{
+				key: "plain",
+				label: "Without MCP",
+				baseline: true,
+				agents: ["claude-code"],
+				setup: shared,
+			},
 			{
 				key: "mcp",
 				label: "Linear MCP",
@@ -228,7 +234,11 @@ describe("a set that compares variants", () => {
 	it("says a variant that changes nothing runs the set's own setup", () => {
 		const text = renderPreview({
 			...variantsPreview,
-			variants: variantsPreview.variants.map((variant) => ({ ...variant, baseline: false, setup: shared })),
+			variants: variantsPreview.variants.map((variant) => ({
+				...variant,
+				baseline: false,
+				setup: shared,
+			})),
 		});
 		expect(text).toContain("    Without MCP   the set's own setup");
 		expect(text).toContain("    Linear MCP    the set's own setup");
