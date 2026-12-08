@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PlatformApiError } from "../api/platform-error";
 import type { RunPreview } from "../api/run-spec";
 import type { AxClient } from "../api/sets";
+import { KeyRejectedError } from "../auth/errors";
 import preview from "../journey-set/__fixtures__/preview.json";
 import { CWD, memoryDeps } from "../run-file/memory-deps.test-support";
 import { runValidate } from "./run-validate";
@@ -68,6 +69,18 @@ describe("runValidate", () => {
 		};
 		expect(await validate("run.yaml", { previewRun }, true)).toBe(2);
 		expect(JSON.parse(String(stdout.mock.calls[0][0]))).toEqual(body);
+	});
+
+	it("exits 2 with KEY_REJECTED when ora rejects the platform key, as set creation does", async () => {
+		const previewRun = async () => {
+			throw new Error("the request failed", {
+				cause: new KeyRejectedError("ora did not accept your credential: check ORA_API_KEY."),
+			});
+		};
+		expect(await validate("run.yaml", { previewRun }, true)).toBe(2);
+		expect(JSON.parse(String(stdout.mock.calls[0][0]))).toMatchObject({
+			error: { code: "KEY_REJECTED" },
+		});
 	});
 
 	it("exits 3 when the preview fails some other way", async () => {

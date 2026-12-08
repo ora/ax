@@ -3,10 +3,11 @@ import { platformBase } from "../api/platform-origins";
 import type { RunPreview } from "../api/run-spec";
 import { type AxClient, createSetsClient, type SetPreview, type SetRequest } from "../api/sets";
 import type { StandaloneRequest } from "../api/standalone";
+import { KeyRejectedError } from "../auth/errors";
 import { RUNS_FEATURE } from "../auth/platform-features";
 import { type PlatformCredentials, platformCredentials } from "../auth/resolve-credential";
 import { previewProblem } from "../journey-set/render";
-import { servedBody } from "../report/error-chain";
+import { errorChain, servedBody } from "../report/error-chain";
 import { reportError } from "../report/json-error";
 import { axCall, type NextStep, printNext } from "../report/next-line";
 import { renderRunPreview, renderSetPreview } from "../run-file/preview-render";
@@ -77,6 +78,11 @@ function failed(error: unknown, json: boolean, next: NextStep): number {
 		return REFUSED.has(error.status) ? EXIT.USAGE : EXIT.API;
 	}
 	const message = error instanceof Error ? error.message : String(error);
+	// A platform key ora rejects: the key's own words say what to do, and it is the caller's to fix (as for a set).
+	if ([...errorChain(error)].some((each) => each instanceof KeyRejectedError)) {
+		reportError({ code: "KEY_REJECTED", message, next }, { json, served: servedBody(error) });
+		return EXIT.USAGE;
+	}
 	reportError(
 		{ code: "API_ERROR", message: `ora could not be reached: ${message}`, next },
 		{ json },

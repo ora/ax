@@ -54,6 +54,12 @@ describe("runInit", () => {
 		expect(console.error).toHaveBeenCalledWith(expect.stringContaining("already exists"));
 	});
 
+	it("refuses a path that is not .yaml or .yml, as its message says", () => {
+		expect(runInit({ path: join(dir, "run.txt"), set: false, origin: ORIGIN })).toBe(2);
+		expect(runInit({ path: join(dir, "run"), set: false, origin: ORIGIN })).toBe(2);
+		expect(runInit({ path: join(dir, "run.yml"), set: false, origin: ORIGIN })).toBe(0);
+	});
+
 	it("refuses a .json path: the starter is YAML", () => {
 		expect(runInit({ path: join(dir, "run.json"), set: false, origin: ORIGIN })).toBe(2);
 	});

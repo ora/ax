@@ -56,7 +56,8 @@ const DESCRIBE: Readonly<Record<string, (value: unknown) => string>> = {
 export function setupLines(setup: unknown): string[] {
 	if (!isRecord(setup)) return [];
 	return Object.entries(setup).map(
-		([part, value]) => `${plain(part)}: ${(DESCRIBE[part] ?? words)(value)}`,
+		([part, value]) =>
+			`${plain(part)}: ${(Object.hasOwn(DESCRIBE, part) ? DESCRIBE[part] : words)(value)}`,
 	);
 }
 

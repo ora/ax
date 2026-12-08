@@ -64,6 +64,9 @@ function missingScopes(body: unknown): string | undefined {
 }
 
 /** Only the scope guard's explicit pre-handler denial may select the compatibility route. */
+/** Calls newer than the legacy `/ax/v1` URLs (a run's preview) have none: their refusal stands as Studio gave it. */
+const WITHOUT_LEGACY_PATH: ReadonlySet<string> = new Set(["/runs/preview"]);
+
 async function deniedScope(response: Response, scope: string): Promise<boolean> {
 	if (response.status !== 403) return false;
 	const denial = await response
@@ -160,7 +163,7 @@ export function createSetsClient(options: SetsClientOptions): AxClient {
 			return response;
 		}
 		const response = await request(canonical);
-		if (!(await deniedScope(response, scope))) return response;
+		if (WITHOUT_LEGACY_PATH.has(path) || !(await deniedScope(response, scope))) return response;
 		const fallback = await request(`${base}/ax/v1${legacyPath}`);
 		// A caller with neither grant needs the current permission named by Studio.
 		if (await deniedScope(fallback, method === "GET" ? "ax.sets:read" : "ax.sets:write")) {
