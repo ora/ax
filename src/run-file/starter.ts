@@ -17,7 +17,7 @@ params:
 setup:
   # Environment variable name -> the NAME of a secret in your organization on Ora's front (never a value).
   # Create one in Studio under Settings → Secrets (or from this CLI), then name it here.
-  # One secret under two names: one variable is never set twice, so the agent and the MCP server each get their own.
+  # The same secret under two names: the agent and the MCP server each read their own variable.
   secrets:
     LINEAR_API_KEY: linear-api-key
     LINEAR_API_KEY_MCP: linear-api-key
