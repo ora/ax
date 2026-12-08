@@ -82,6 +82,8 @@ async function follow(
 	return { set, end, cellsShown: terminal && progress?.leftOnScreen() === true };
 }
 
+type LaunchAnswer = "confirmed" | "declined" | "interrupted" | "no-terminal";
+
 export interface SetRunInput extends Seams {
 	goals: readonly string[];
 	flags: SetFlags;
@@ -92,17 +94,24 @@ export interface SetRunInput extends Seams {
 	/** Show each change as the platform reports it (its live stream), not only the state line. */
 	watch?: boolean;
 	json: boolean;
-	/** Asks on the terminal; null when there is no terminal or Ctrl-C answers. Tests answer for the person. */
-	ask?: (question: string) => Promise<string | null>;
+	ask?: (question: string) => Promise<LaunchAnswer>;
 }
 
-async function askOnTerminal(question: string): Promise<string | null> {
-	if (!process.stdin.isTTY) return null;
+async function askOnTerminal(question: string): Promise<LaunchAnswer> {
+	if (!process.stdin.isTTY) return "no-terminal";
 	const rl = createInterface({ input: process.stdin, output: process.stderr });
 	try {
-		return await new Promise<string | null>((resolve) => {
-			rl.once("SIGINT", () => resolve(null));
-			rl.question(question, resolve);
+		return await new Promise<LaunchAnswer>((resolve) => {
+			const interrupt = () => resolve("interrupted");
+			process.once("SIGINT", interrupt);
+			rl.once("SIGINT", interrupt);
+			rl.once("close", () => {
+				process.off("SIGINT", interrupt);
+				resolve("declined");
+			});
+			rl.question(question, (answer) =>
+				resolve(/^y(es)?$/i.test(answer.trim()) ? "confirmed" : "declined"),
+			);
 		});
 	} finally {
 		rl.close();
@@ -264,7 +273,7 @@ export async function journeySetRun(input: SetRunInput): Promise<number> {
 			const answer = await (input.ask ?? askOnTerminal)(
 				`Launch ${preview.runs.total} ${preview.runs.total === 1 ? "run" : "runs"}? [y/N] `,
 			);
-			if (answer === null) {
+			if (answer === "no-terminal") {
 				return fail(
 					{
 						code: "CONFIRMATION_NEEDED",
@@ -279,9 +288,9 @@ export async function journeySetRun(input: SetRunInput): Promise<number> {
 					json,
 				);
 			}
-			if (!/^y(es)?$/i.test(answer.trim())) {
+			if (answer !== "confirmed") {
 				console.error("Nothing was launched.");
-				return EXIT.OK;
+				return answer === "interrupted" ? INTERRUPTED : EXIT.OK;
 			}
 		}
 	} catch (error) {

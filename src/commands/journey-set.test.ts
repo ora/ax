@@ -117,7 +117,7 @@ describe("ax journey: a set", () => {
 				yes: false,
 				ask: async (question: string) => {
 					expect(question).toBe("Launch 10 runs? [y/N] ");
-					return "n";
+					return "declined";
 				},
 			},
 			declined,
@@ -125,7 +125,7 @@ describe("ax journey: a set", () => {
 		expect(no.exit).toBe(EXIT.OK);
 		expect(declined.calls.map((c) => c.op)).toEqual(["preview"]);
 		expect(stderr).toContain("Nothing was launched.");
-		const agreed = await run({ yes: false, ask: async () => "y" });
+		const agreed = await run({ yes: false, ask: async () => "confirmed" });
 		expect(agreed.calls.map((c) => c.op)).toContain("create");
 	});
 
@@ -139,7 +139,7 @@ describe("ax journey: a set", () => {
 				yes: false,
 				ask: async (question: string) => {
 					asked.push(question);
-					return "n";
+					return "declined";
 				},
 			},
 			one,
@@ -147,9 +147,18 @@ describe("ax journey: a set", () => {
 		expect(asked).toEqual(["Launch 1 run? [y/N] "]);
 	});
 
+	it("interrupts the launch prompt without starting a set", async () => {
+		const client = fakeClient();
+		const { exit } = await run({ yes: false, ask: async () => "interrupted" }, client);
+		expect(exit).toBe(INTERRUPTED);
+		expect(client.calls.map((call) => call.op)).toEqual(["preview"]);
+		expect(stderr).toContain("Nothing was launched.");
+		expect(stderr).not.toContain("no terminal");
+	});
+
 	it("with no terminal to ask on and no --yes, launches nothing and exits 2", async () => {
 		const client = fakeClient();
-		const { exit } = await run({ yes: false, ask: async () => null }, client);
+		const { exit } = await run({ yes: false, ask: async () => "no-terminal" }, client);
 		expect(exit).toBe(EXIT.USAGE);
 		expect(client.calls.map((c) => c.op)).toEqual(["preview"]);
 	});

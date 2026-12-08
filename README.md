@@ -423,9 +423,18 @@ With `--json`, the saved document contains both the compact `trajectory` used to
 
 Existing standalone commands using `--harness` or `--model` still work. For a set, use `--agent` for one selection or `--agents` for a comma-separated list.
 
-For `ax run "<goal>"`, exit `0` means the run reached the `succeeded` execution state. The command exits `1` for other terminal states, `2` on a command error or if the run is still active when the wait ends, and `130` when interrupted.
+Both `ax run "<goal>"` and `ax run view <id>` with `--watch` or `--wait` exit `0` when the run succeeds, `1` for another terminal state, `2` on a command error or when the run is still active when waiting ends, and `130` on Ctrl-C. A plain `ax run view <id>` exits `0` whenever it reads the saved run successfully.
 
 If a launch times out or loses its response, check your Studio run history for the goal and submission time. Use `ax run view <run-id>` to inspect the matching run. For a set, `ax run set list` shows the newest sets.
+
+#### Studio v1 API migration
+
+The public `/studio/v1/runs` collection now serves standalone goal evaluations.
+For `POST`, change `{"intent":"Find pricing","domain":"example.com"}` to
+`{"goal":"Find pricing","site":"example.com"}`. An intent-only request receives HTTP 422.
+For `GET`, read the evaluations from `runs` and the continuation token from `nextPageToken`.
+Earlier clients read `results` and `pageToken`. Send the new token in the existing `pageToken`
+query parameter to fetch the next page.
 
 #### Setup
 
