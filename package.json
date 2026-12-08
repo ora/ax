@@ -8,11 +8,6 @@
 		"ax": "./dist/main.cjs"
 	},
 	"exports": {
-		"./run": {
-			"types": "./dist/run.d.ts",
-			"import": "./dist/run.js",
-			"require": "./dist/run.cjs"
-		},
 		".": {
 			"types": "./dist/index.d.ts",
 			"import": "./dist/index.js",

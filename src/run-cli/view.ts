@@ -4,7 +4,6 @@ import { viewRun } from "../commands/journey";
 import { DEFAULT_WAIT_MINUTES } from "../commands/journey-set";
 import { runSpecPrinter } from "../commands/run-spec";
 import { wholeNumber } from "../journey-set/args";
-import { runExecutable } from "../report/next-line";
 import type { RunCliContext } from "./context";
 import { flag, output, watching } from "./options";
 
@@ -15,8 +14,7 @@ export async function viewCommand(args: string[], context: RunCliContext): Promi
 		allowPositionals: true,
 		options: { ...output, ...watching, spec: flag },
 	});
-	if (positionals.length !== 1)
-		throw new UsageError(`${runExecutable()} run view needs one run ID.`);
+	if (positionals.length !== 1) throw new UsageError(`ax run view needs one run ID.`);
 	if (values.spec && (values.json || values.watch || values.wait !== undefined))
 		throw new UsageError(
 			"--spec prints the run's request document as YAML; leave out --json, --watch and --wait.",
@@ -27,7 +25,6 @@ export async function viewCommand(args: string[], context: RunCliContext): Promi
 		positionals[0],
 		Boolean(values.json),
 		values.watch || values.wait !== undefined ? wait : undefined,
-		context.makeClient,
 		values.spec ? runSpecPrinter(context.origin()) : undefined,
 	);
 }

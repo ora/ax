@@ -1,7 +1,7 @@
 import { writeFileSync } from "node:fs";
 import { extname } from "node:path";
 import { reportError } from "../report/json-error";
-import { axCall, placeholder, printNext, runExecutable } from "../report/next-line";
+import { axCall, placeholder, printNext } from "../report/next-line";
 import type { DocumentKind } from "../run-file/shape";
 import { STARTER_FILE, starterDocument } from "../run-file/starter";
 import { EXIT } from "./exit-codes";
@@ -30,7 +30,7 @@ export function runInit(input: InitInput): number {
 		reportError(
 			{
 				code: "INVALID_ARGUMENT",
-				message: `${runExecutable()} run init writes YAML; name a .yaml or .yml file, not ${path}.`,
+				message: `ax run init writes YAML; name a .yaml or .yml file, not ${path}.`,
 				next: retry,
 			},
 			{ json: false },
@@ -38,7 +38,7 @@ export function runInit(input: InitInput): number {
 		return EXIT.USAGE;
 	}
 	try {
-		(input.write ?? writeNew)(path, starterDocument(kind, input.origin, path, runExecutable()));
+		(input.write ?? writeNew)(path, starterDocument(kind, input.origin, path, "ax"));
 	} catch (error) {
 		const code = (error as { code?: unknown }).code;
 		reportError(
@@ -46,7 +46,7 @@ export function runInit(input: InitInput): number {
 				code: code === "EEXIST" ? "FILE_EXISTS" : "WRITE_FAILED",
 				message:
 					code === "EEXIST"
-						? `${path} already exists, and ${runExecutable()} run init never overwrites a file. Name another path.`
+						? `${path} already exists, and ax run init never overwrites a file. Name another path.`
 						: `Could not write ${path}${typeof code === "string" ? ` (${code})` : ""}.`,
 				next: retry,
 			},

@@ -1,5 +1,5 @@
 import { platformBase } from "../api/platform-origins";
-import { type AxClient, createSetsClient } from "../api/sets";
+import { createSetsClient } from "../api/sets";
 import {
 	runIsLive,
 	type StandaloneEvidence,
@@ -21,7 +21,6 @@ import { launchHistory, launchMayHaveStarted } from "./launch-recovery";
 
 export interface JourneyCommandInput {
 	intent: string;
-	makeClient?: (signal?: AbortSignal) => AxClient;
 	domain?: string;
 	agent?: string;
 	model?: string;
@@ -113,8 +112,7 @@ export async function journeyCommand(
 	let created: StandaloneRun | undefined;
 	const interrupt = onInterrupt();
 	try {
-		const client =
-			input.makeClient?.(interrupt.signal) ?? defaultRunClient(interrupt.signal, deps.credentials);
+		const client = defaultRunClient(interrupt.signal, deps.credentials);
 		const receipt = await client.createRun(input.document?.request ?? standaloneRequestOf(input));
 		if (typeof receipt?.runId !== "string" || !receipt.runId.trim())
 			throw new Error("The launch response did not include a run ID.");
@@ -167,12 +165,11 @@ export async function viewRun(
 	runId: string,
 	json: boolean,
 	waitMinutes?: number,
-	makeClient?: (signal?: AbortSignal) => AxClient,
 	print: RunPrinter = printRun,
 ): Promise<number> {
 	const interrupt = onInterrupt();
 	try {
-		const client = makeClient?.(interrupt.signal) ?? defaultRunClient(interrupt.signal);
+		const client = defaultRunClient(interrupt.signal);
 		const run = await client.getRun(runId);
 		const evidence =
 			waitMinutes !== undefined && runIsLive(run)

@@ -1,5 +1,4 @@
 import picocolors from "picocolors";
-import { runExecutable } from "../report/next-line";
 
 /** Colors this module applies when the caller asks for them (picocolors' own switch follows stdout, not the caller). */
 const pc = picocolors.createColors(true);
@@ -218,7 +217,7 @@ export function liveSetLines(set: SetDocument, options: LiveViewOptions): string
 					line([{ text: "    Ctrl-C stops watching; the runs go on.", tint: pc.dim }]),
 					line([
 						{
-							text: `    Pick it up again: ${runExecutable()} run set view ${plain(set.setId)} --watch`,
+							text: `    Pick it up again: ax run set view ${plain(set.setId)} --watch`,
 							tint: pc.dim,
 						},
 					]),

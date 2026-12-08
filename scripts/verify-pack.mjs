@@ -10,7 +10,6 @@
 
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
 
 // A truncated or empty bundle would still be "present". The real bundle is
 // ~110KB; this floor only catches something that went badly wrong.
@@ -48,31 +47,6 @@ for (const [name, target] of Object.entries(pkg.bin)) {
 	}
 	if (!(entry.mode & 0o111)) {
 		problems.push(`bin "${name}" -> ${path} is not executable (mode ${entry.mode.toString(8)})`);
-	}
-}
-
-for (const target of Object.values(pkg.exports["./run"])) {
-	const path = target.replace(/^\.\//, "");
-	if (!byPath.has(path)) problems.push(`Missing run entry point: ${path}`);
-}
-
-// The run entry point must LOAD, in both module systems: a bundled CommonJS dependency that calls
-// `require` breaks the ESM build at import time, which a presence check cannot see (the ora CLI
-// imports the ESM build).
-for (const [condition, target] of Object.entries(pkg.exports["./run"])) {
-	if (condition === "types") continue;
-	const url = new URL(target, `file://${process.cwd()}/`);
-	try {
-		const loaded =
-			condition === "require"
-				? createRequire(import.meta.url)(url.pathname)
-				: await import(url.href);
-		if (typeof loaded.executeRun !== "function")
-			problems.push(`run entry point ${target} exports no executeRun`);
-	} catch (error) {
-		problems.push(
-			`run entry point ${target} does not load: ${error instanceof Error ? error.message : error}`,
-		);
 	}
 }
 

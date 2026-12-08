@@ -1,20 +1,22 @@
 import { parseArgs } from "node:util";
 import { UsageError } from "../commands/dispatch";
 import { journeyCommand, standaloneRequestOf } from "../commands/journey";
-import { runExecutable } from "../report/next-line";
 import { runBodyFromFile } from "../run-file/request-body";
 import type { RunCliContext } from "./context";
 import { agent, documentInput, output, text } from "./options";
 import { printBody } from "./print-body";
 
 /** `ax run "<goal>"` or `ax run -f <file> ["<goal>"]`: one run, started on Ora's front. */
-export async function singleRunCommand(rawArgs: string[], context: RunCliContext): Promise<number> {
+export async function singleRunCommand(
+	rawArgs: string[],
+	_context: RunCliContext,
+): Promise<number> {
 	const { values, positionals } = parseArgs({
 		args: rawArgs,
 		allowPositionals: true,
 		options: { ...output, ...agent, ...documentInput, harness: text, model: text },
 	});
-	const bin = runExecutable();
+	const bin = "ax";
 	const file = values.file;
 	if (file === undefined && (positionals.length !== 1 || !positionals[0].trim()))
 		throw new UsageError(`${bin} run takes one goal. Use ${bin} run set create for a set.`);
@@ -52,7 +54,6 @@ export async function singleRunCommand(rawArgs: string[], context: RunCliContext
 		return printBody(document?.request ?? standaloneRequestOf(typed), ["run", ...rawArgs]);
 	const request = document?.request;
 	return journeyCommand({
-		makeClient: context.makeClient,
 		...typed,
 		...(request
 			? {

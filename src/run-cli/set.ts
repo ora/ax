@@ -8,7 +8,6 @@ import {
 	journeySetView,
 } from "../commands/journey-set";
 import { setRequestOf } from "../journey-set/args";
-import { runExecutable } from "../report/next-line";
 import { setBodyFromFile } from "../run-file/request-body";
 import type { RunCliContext } from "./context";
 import { agent, documentInput, flag, output, text, watching } from "./options";
@@ -18,7 +17,7 @@ import { printBody } from "./print-body";
 
 type SetOperation = (args: string[], context: RunCliContext) => Promise<number>;
 
-const create: SetOperation = async (args, context) => {
+const create: SetOperation = async (args, _context) => {
 	const { values, positionals } = parseArgs({
 		args,
 		allowPositionals: true,
@@ -57,7 +56,6 @@ const create: SetOperation = async (args, context) => {
 		return printBody(built.request, ["run", "set", "create", ...args]);
 	}
 	return journeySetRun({
-		makeClient: context.makeClient,
 		goals: positionals,
 		flags,
 		document,
@@ -68,26 +66,24 @@ const create: SetOperation = async (args, context) => {
 	});
 };
 
-const agents: SetOperation = async (args, context) => {
+const agents: SetOperation = async (args, _context) => {
 	const { values } = parseArgs({ args, options: output });
-	return journeySetAgents({ makeClient: context.makeClient, json: Boolean(values.json) });
+	return journeySetAgents({ json: Boolean(values.json) });
 };
 
-const list: SetOperation = async (args, context) => {
+const list: SetOperation = async (args, _context) => {
 	const { values } = parseArgs({ args, options: output });
-	return journeySetList({ makeClient: context.makeClient, json: Boolean(values.json) });
+	return journeySetList({ json: Boolean(values.json) });
 };
 
-const view: SetOperation = async (args, context) => {
+const view: SetOperation = async (args, _context) => {
 	const { values, positionals } = parseArgs({
 		args,
 		allowPositionals: true,
 		options: { ...output, ...watching },
 	});
-	if (positionals.length !== 1)
-		throw new UsageError(`${runExecutable()} run set view needs one set ID.`);
+	if (positionals.length !== 1) throw new UsageError(`ax run set view needs one set ID.`);
 	return journeySetView({
-		makeClient: context.makeClient,
 		id: positionals[0],
 		wait: values.wait,
 		watch: Boolean(values.watch),
@@ -95,12 +91,10 @@ const view: SetOperation = async (args, context) => {
 	});
 };
 
-const cancel: SetOperation = async (args, context) => {
+const cancel: SetOperation = async (args, _context) => {
 	const { values, positionals } = parseArgs({ args, allowPositionals: true, options: output });
-	if (positionals.length !== 1)
-		throw new UsageError(`${runExecutable()} run set cancel needs one set ID.`);
+	if (positionals.length !== 1) throw new UsageError(`ax run set cancel needs one set ID.`);
 	return journeySetCancel({
-		makeClient: context.makeClient,
 		id: positionals[0],
 		json: Boolean(values.json),
 	});
@@ -118,7 +112,6 @@ const OPERATIONS: ReadonlyMap<string, SetOperation> = new Map([
 export async function setCommand(args: string[], context: RunCliContext): Promise<number> {
 	const [operation, ...rest] = args;
 	const run = operation === undefined ? undefined : OPERATIONS.get(operation);
-	if (!run)
-		throw new UsageError(`Use ${runExecutable()} run set create, list, view, cancel or agents.`);
+	if (!run) throw new UsageError(`Use ax run set create, list, view, cancel or agents.`);
 	return run(rest, context);
 }

@@ -1,5 +1,4 @@
 import { PlatformApiError } from "../api/platform-error";
-import { runExecutable } from "../report/next-line";
 import type { PlatformCredential, RefusalWords } from "./credential";
 import { endSignIn } from "./end-sign-in";
 import { SignInEndedError } from "./errors";
@@ -20,12 +19,10 @@ const ENDED =
 
 const SIGNED_OUT_HERE = "You signed out of ax on this machine. Run ax login.";
 
-export const SIGN_IN_REFUSAL: RefusalWords = {
-	get unauthorized() {
-		return `your sign-in no longer works. Run ${runExecutable()} login.`;
-	},
+const SIGN_IN_REFUSAL: RefusalWords = {
+	unauthorized: "your sign-in no longer works. Run ax login.",
 	forbidden: (scopes) =>
-		`Your sign-in lacks ${scopes}. Run ${runExecutable()} login again and approve the required access. Your organization role determines which permissions you can grant.`,
+		`Your sign-in lacks ${scopes}. Run ax login again and approve the required access. Your organization role determines which permissions you can grant.`,
 };
 
 export class SignInCredential implements PlatformCredential {

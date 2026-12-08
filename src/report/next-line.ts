@@ -1,4 +1,3 @@
-import { AsyncLocalStorage } from "node:async_hooks";
 import type { JourneyNextAction } from "../contract";
 import { plain } from "../ui/ansi";
 
@@ -27,13 +26,6 @@ export function placeholder(name: string): Placeholder {
 	return { placeholder: name };
 }
 
-export type RunBinary = "ax" | "ora";
-export const runBinary = new AsyncLocalStorage<RunBinary>();
-
-export function runExecutable(): RunBinary {
-	return runBinary.getStore() ?? "ax";
-}
-
 const SHELL_SAFE = /^[A-Za-z0-9_@%+=:,./-]+$/;
 
 /** One shell word: bare when it needs no quoting, single quoted otherwise. */
@@ -47,8 +39,7 @@ export function axCall(words: readonly Word[]): string {
 	const rendered = words.map((word) =>
 		typeof word === "string" ? shellWord(word) : `<${word.placeholder}>`,
 	);
-	const binary = ["run", "login", "whoami"].includes(rendered[0]) ? runExecutable() : "ax";
-	return [binary, ...rendered].join(" ");
+	return ["ax", ...rendered].join(" ");
 }
 
 export interface ServedCallOptions {

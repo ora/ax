@@ -14,7 +14,6 @@ export default defineConfig([
 		platform: "node",
 		esbuildOptions(options) {
 			options.minify = true;
-			options.preserveSymlinks = true;
 		},
 	},
 	// The library: `import { audit } from "ax"` - esm + cjs, unminified,
@@ -23,20 +22,8 @@ export default defineConfig([
 	// `tsc -p tsconfig.lib.json` in the build script: tsup's dts step needs the
 	// TypeScript compiler API, which TypeScript 7 (native port) does not expose.
 	{
-		esbuildOptions(options) {
-			options.preserveSymlinks = true;
-		},
-		entry: { index: "src/index.ts", run: "src/run.ts" },
-		noExternal: [/.*/],
+		entry: { index: "src/index.ts" },
 		format: ["esm", "cjs"],
-		// A bundled CommonJS package (yaml, read by request documents) still calls `require` for
-		// Node's built-ins; an ES module has none, so the ESM build makes one. The CJS build has its own.
-		banner: ({ format }) =>
-			format === "esm"
-				? {
-						js: 'import { createRequire as __axCreateRequire } from "node:module";\nconst require = __axCreateRequire(import.meta.url);',
-					}
-				: {},
 		dts: false,
 		splitting: false,
 		sourcemap: false,
