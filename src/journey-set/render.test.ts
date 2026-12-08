@@ -7,7 +7,7 @@ import running from "./__fixtures__/set-running.json";
 import { cellText, previewProblem, renderList, renderPreview, renderReport } from "./render";
 
 // The fixtures are the platform's real answers for one set (linear.app, 2 goals, 3 levels, 2 agents,
-// 1 repeat), captured from a local ora on 2026-11-22. Variations are explicit deltas from them.
+// 1 repeat). Variations are explicit deltas from them.
 const PREVIEW = preview as SetPreview;
 const COMPLETE = complete as SetDocument;
 const RUNNING = running as SetDocument;
@@ -193,8 +193,8 @@ describe("a set that compares variants", () => {
 		expect(text).not.toMatch(/^ {2}Need only/m);
 	});
 
-	// The preview's variants as the platform serves them (captured from a live preview, 2026-12-08): keyed like
-	// their rows, each setup with the set's own merged in.
+	// The preview's variants as the platform serves them: keyed like their rows, each setup with the set's own
+	// merged in.
 	const shared = { script: "npm ci" };
 	const variantsPreview = {
 		...PREVIEW,

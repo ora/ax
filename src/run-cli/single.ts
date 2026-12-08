@@ -16,13 +16,12 @@ export function singleRunArgs(rawArgs: string[]) {
 		allowPositionals: true,
 		options: { ...output, ...agent, ...documentInput, harness: text, model: text },
 	});
-	const bin = "ax";
 	const file = values.file;
 	if (file === undefined && (positionals.length !== 1 || !positionals[0].trim()))
-		throw new UsageError(`${bin} run takes one goal. Use ${bin} run set create for a set.`);
+		throw new UsageError("ax run takes one goal. Use ax run set create for a set.");
 	if (file !== undefined && (positionals.length > 1 || positionals.some((goal) => !goal.trim())))
 		throw new UsageError(
-			`${bin} run -f <file> takes at most one goal, which replaces the document's goal.`,
+			"ax run -f <file> takes at most one goal, which replaces the document's goal.",
 		);
 	if (values.agent !== undefined) {
 		if (values.harness !== undefined || values.model !== undefined)

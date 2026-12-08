@@ -164,7 +164,7 @@ describe("drawJourneyTree", () => {
 });
 
 // A run with a setup, as ora serves it: the agent reads files, runs a command and calls an MCP tool. No step
-// carries a URL, only the tool's name (captured from a live run on 2026-12-08).
+// carries a URL, only the tool's name.
 const SETUP_RUN: JourneyStep[] = [
 	{ id: 0, type: "text", kind: "reasoning", text: "Four things to do." },
 	{ id: 2, type: "tool_call", tool: "Read", action: "bash_fs", duration_ms: 100 },

@@ -6,7 +6,7 @@ import { runValidate } from "../commands/run-validate";
 import type { RunCliContext } from "./context";
 import { flag, output } from "./options";
 
-// The request document's own subcommands: check one with ora, start one, and read the schema.
+// The request document's own subcommands: check one with ora, write a starter, and print the schema.
 
 /** `ax run validate -f <file|-> [--set] [--json]`. */
 export async function validateCommand(args: string[], _context: RunCliContext): Promise<number> {

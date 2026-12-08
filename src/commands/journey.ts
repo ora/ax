@@ -175,7 +175,7 @@ function runViewStep(runId: string, json: boolean): NextStep {
 	};
 }
 
-/** How `ax run view` prints the run it read: the journey (or the document as served), or something else made of it. */
+/** How `ax run view` prints the run it read: as its journey (`printRun`), or as a request document (`--spec`). */
 export type RunPrinter = (evidence: StandaloneEvidence, json: boolean) => void;
 
 export async function viewRun(

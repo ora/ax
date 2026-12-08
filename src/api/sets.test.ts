@@ -299,7 +299,7 @@ describe("createSetsClient", () => {
 	});
 
 	it("a refusal for a missing scope is worded by the credential, naming the scope the platform listed", async () => {
-		// The body a read-only key got for a preview on a local ora, 2026-11-22: it has no sentence.
+		// The body a read-only key gets for a preview: it has no sentence.
 		const body = {
 			error: "Forbidden",
 			code: "INSUFFICIENT_SCOPE",

@@ -1,4 +1,4 @@
-import type { PlatformCredential } from "../auth/credential.js";
+import type { PlatformCredential } from "../auth/credential";
 
 // How a refusal from Studio's v1 API reads, for every client of it (sets and runs, secrets): the
 // scopes a credential lacks in that credential's own words, else the body's sentence and what a

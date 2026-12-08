@@ -35,7 +35,7 @@ const FORMATS: readonly DocumentFormat[] = [
 	{ name: "YAML", extensions: [".yaml", ".yml"], parse: (text) => parseYaml(text) },
 ];
 
-export const STDIN = "-";
+const STDIN = "-";
 
 export const nodeDocumentSource: DocumentSource = {
 	readFile: (path) => readFile(path, "utf8"),

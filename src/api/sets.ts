@@ -3,14 +3,14 @@ import { cliFetch, type UsageOperation } from "../cli-usage";
 import { decodeEventBlock } from "./platform";
 import { jsonOrNull, PlatformApiError } from "./platform-error";
 import { missingScopes, refusalMessage } from "./platform-refusal";
-import type { RunPreview } from "./run-spec.js";
-import type { SetAgents, SetDocument, SetList, SetPreview, SetRequest } from "./set-documents.js";
+import type { RunPreview } from "./run-spec";
+import type { SetAgents, SetDocument, SetList, SetPreview, SetRequest } from "./set-documents";
 import type {
 	RunTrajectory,
 	StandaloneEvidence,
 	StandaloneRequest,
 	StandaloneRun,
-} from "./standalone.js";
+} from "./standalone";
 
 // Client for ora's sets API (`/studio/v1`): the backend of a set of journeys. The platform plans,
 // runs, grades and counts a set; this client asks and hands the answer over. It holds no state
@@ -28,7 +28,7 @@ export type {
 	SetRequest,
 	SetTally,
 	SkippedLevel,
-} from "./set-documents.js";
+} from "./set-documents";
 
 export interface SetsClient {
 	agents(): Promise<SetAgents>;
@@ -56,10 +56,10 @@ export interface SetsClientOptions {
 
 const REQUEST_TIMEOUT_MS = 60_000;
 
-/** Only the scope guard's explicit pre-handler denial may select the compatibility route. */
-/** Calls newer than the legacy `/ax/v1` URLs (a run's preview) have none: their refusal stands as Studio gave it. */
+/** Paths with no legacy `/ax/v1` route: a scope refusal there is final. */
 const WITHOUT_LEGACY_PATH: ReadonlySet<string> = new Set(["/runs/preview"]);
 
+/** Only the scope guard's explicit pre-handler denial may select the compatibility route. */
 async function deniedScope(response: Response, scope: string): Promise<boolean> {
 	if (response.status !== 403) return false;
 	const denial = await response

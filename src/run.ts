@@ -1,5 +1,5 @@
 import { dispatch } from "./commands/dispatch";
-import { runCliContext } from "./run-cli/context.js";
+import { runCliContext } from "./run-cli/context";
 import { dispatchRunArgs } from "./run-cli/registry";
 
 export const runUsage = () =>

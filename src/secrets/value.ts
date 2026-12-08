@@ -56,7 +56,8 @@ const ESCAPE = "\u001b";
 /**
  * Ask on `output` and read one line from `input` with echo off: no character typed is written
  * back. Backspace erases, Enter (or Ctrl-D) ends the line, Ctrl-C stops (null). An escape sequence
- * (an arrow key) is dropped rather than stored.
+ * (an arrow or function key) is dropped whole, even when its bytes arrive in separate reads, and a
+ * lone Escape is ignored.
  */
 export function hiddenPrompt(
 	question: string,
@@ -68,6 +69,8 @@ export function hiddenPrompt(
 	input.resume();
 	const decoder = new StringDecoder("utf8");
 	let value = "";
+	// Where an escape sequence stands: after ESC, then inside `ESC [` or `ESC O` until its final byte.
+	let sequence: "none" | "started" | "inside" = "none";
 	return new Promise((resolve) => {
 		const finish = (result: string | null) => {
 			input.off("data", onData);
@@ -79,9 +82,20 @@ export function hiddenPrompt(
 		function onData(chunk: Buffer | string) {
 			const text = typeof chunk === "string" ? chunk : decoder.write(chunk);
 			for (const char of text) {
+				if (sequence === "inside") {
+					if (char >= "@" && char <= "~") sequence = "none";
+					continue;
+				}
+				if (sequence === "started") {
+					sequence = char === "[" || char === "O" ? "inside" : "none";
+					if (sequence === "inside") continue;
+				}
+				if (char === ESCAPE) {
+					sequence = "started";
+					continue;
+				}
 				if (ENTER.has(char)) return finish(value);
 				if (char === INTERRUPT) return finish(null);
-				if (char === ESCAPE) return;
 				if (ERASE.has(char)) value = [...value].slice(0, -1).join("");
 				else if (char >= " ") value += char;
 			}

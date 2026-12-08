@@ -71,7 +71,7 @@ describe("runValidate", () => {
 		expect(JSON.parse(String(stdout.mock.calls[0][0]))).toEqual(body);
 	});
 
-	it("exits 2 with KEY_REJECTED when ora rejects the platform key, as set creation does", async () => {
+	it("exits 2 with KEY_REJECTED when ora rejects the platform key", async () => {
 		const previewRun = async () => {
 			throw new Error("the request failed", {
 				cause: new KeyRejectedError("ora did not accept your credential: check ORA_API_KEY."),

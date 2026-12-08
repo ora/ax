@@ -1,4 +1,4 @@
-import type { PlatformCredential } from "../auth/credential.js";
+import type { PlatformCredential } from "../auth/credential";
 import { jsonOrNull, PlatformApiError } from "./platform-error";
 import { refusalMessage } from "./platform-refusal";
 

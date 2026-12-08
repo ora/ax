@@ -1,4 +1,4 @@
-import type { AgentCapabilities, AgentSelection, SetGroups, Setup, Variant } from "./run-spec.js";
+import type { AgentCapabilities, AgentSelection, SetGroups, Setup, Variant } from "./run-spec";
 
 // The documents of ora's sets API (`/studio/v1/sets`), written by hand against the served documents
 // (the Studio v1 run-set contract): the request, the preview, the set and its report, the list, the

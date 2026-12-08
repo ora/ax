@@ -17,7 +17,7 @@ export interface AnswerPalette {
 const DEFAULT_PALETTE: AnswerPalette = { bold: pc.bold, code: pc.cyan, block: pc.dim };
 
 const FENCE = /^\s*(```|~~~)/;
-const HEADING = /^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$/;
+const HEADING = /^\s{0,3}#{1,6}\s+(.*?)(?:\s+#+)?\s*$/;
 
 /**
  * One line of prose: inline code first (its contents are never read as bold), then bold. As in Markdown, `__`

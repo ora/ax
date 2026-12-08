@@ -4,12 +4,12 @@ import type { DocumentKind } from "./shape";
 // `ax run init`: a starter request document, commented, showing a small realistic setup. Every value
 // is an example to replace; secrets are named, never written out.
 
-const RUN = `# A single run on Ora's front. Check it with: {{bin}} run validate -f {{file}}
-# Start it with: {{bin}} run -f {{file}} (flags such as --agent or --domain override the fields here).
+const RUN = `# A single run on Ora's front. Check it with: ax run validate -f {{file}}
+# Start it with: ax run -f {{file}} (flags such as --agent or --domain override the fields here).
 version: 1
 goal: Find how to create an issue from the API, then create one in the Onboarding team
 site: linear.app
-# One agent, as harness or harness/model. Leave it out for your plan's default; {{bin}} run set agents lists them.
+# One agent, as harness or harness/model. Leave it out for your plan's default; ax run set agents lists them.
 agent: claude-code
 params:
   reasoningEffort: medium
@@ -44,8 +44,8 @@ setup:
   # skills: [issue-triage]
 `;
 
-const SET = `# A set of journeys on Ora's front. Check it with: {{bin}} run validate -f {{file}}
-# Start it with: {{bin}} run set create -f {{file}} (flags such as --agents or --repeat override the fields here).
+const SET = `# A set of journeys on Ora's front. Check it with: ax run validate -f {{file}}
+# Start it with: ax run set create -f {{file}} (flags such as --agents or --repeat override the fields here).
 version: 1
 site: linear.app
 goals:
@@ -91,12 +91,7 @@ export const STARTER_FILE: Readonly<Record<DocumentKind, string>> = {
 
 /**
  * The starter document for `kind`, its first line pointing an editor at the schema on `origin`, its
- * comments naming `file` (the path it is written to) in the commands of `bin` that check and start it.
+ * comments naming `file` (the path it is written to) in the commands that check and start it.
  */
-export const starterDocument = (
-	kind: DocumentKind,
-	origin: string,
-	file: string,
-	bin = "ax",
-): string =>
-	`${schemaModeline(origin, kind)}\n${STARTERS[kind].replaceAll("{{file}}", file).replaceAll("{{bin}}", bin)}`;
+export const starterDocument = (kind: DocumentKind, origin: string, file: string): string =>
+	`${schemaModeline(origin, kind)}\n${STARTERS[kind].replaceAll("{{file}}", file)}`;

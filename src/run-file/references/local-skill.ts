@@ -3,8 +3,7 @@ import type { SetupReference } from "./reference";
 
 // `setup.skills` naming a folder on this machine. A skill is named (one of the organization's Studio
 // skills by its slug, or builtin:<id>); uploading a local folder is not something ora takes yet, so ax says
-// so instead of sending a path the platform cannot read. The ora CLI refuses one in the same words,
-// character for character (a parity script compares the two).
+// so instead of sending a path the platform cannot read.
 
 const LOCAL_FOLDER = /^(?:\.\.?\/|\/|~\/)/;
 

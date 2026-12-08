@@ -5,7 +5,7 @@ import { finalAnswer, printRun } from "./journey-run-result";
 // biome-ignore lint/suspicious/noControlCharactersInRegex: ANSI escapes must go before asserting
 const plain = (s: string) => s.replace(/\x1b\[[0-9;]*m/g, "");
 
-// The transcript of a live run on 2026-12-08: reasoning, tool calls, and the answer last.
+// A run's transcript: reasoning, a tool call, and the answer last.
 const TRANSCRIPT: TranscriptEntry[] = [
 	{ role: "user", text: "Say hello to the team in one short sentence." },
 	{ role: "assistant", kind: "reasoning", text: "I see there's a skill called ahoy." },

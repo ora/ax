@@ -78,7 +78,7 @@ function failed(error: unknown, json: boolean, next: NextStep): number {
 		return REFUSED.has(error.status) ? EXIT.USAGE : EXIT.API;
 	}
 	const message = error instanceof Error ? error.message : String(error);
-	// A platform key ora rejects: the key's own words say what to do, and it is the caller's to fix (as for a set).
+	// A platform key ora rejects: the key's own words say what to do, and it is the caller's to fix.
 	if ([...errorChain(error)].some((each) => each instanceof KeyRejectedError)) {
 		reportError({ code: "KEY_REJECTED", message, next }, { json, served: servedBody(error) });
 		return EXIT.USAGE;

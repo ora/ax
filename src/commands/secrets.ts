@@ -31,7 +31,7 @@ import { EXIT } from "./exit-codes";
 // reserved or invalid, an unknown name, a rejected key) · 3 the platform failed · 130 Ctrl-C.
 
 /** Ctrl-C at the hidden prompt. */
-export const INTERRUPTED = 130;
+const INTERRUPTED = 130;
 
 export interface SecretsSeams {
 	/** Which credential signs the calls: ax's own chain unless a test hands one in. */
@@ -45,7 +45,7 @@ export interface SecretsSeams {
 /** The platform's refusals that are the caller's to fix (exit 2); anything else is the platform failing (exit 3). */
 const CALLERS_TO_FIX: ReadonlySet<number> = new Set([400, 403, 404, 409, 422]);
 
-/** A code-shaped word (`secret_name_taken`), as the secrets door names its refusals in `error`. */
+/** A code-shaped word (`secret_name_taken`), as the secrets API names its refusals in `error`. */
 const CODE_WORD = /^[A-Za-z][A-Za-z0-9_.]*$/;
 
 /** The code a refusal names: its `code`, else a code-shaped `error`, else the HTTP status. */
@@ -120,7 +120,7 @@ function dateOf(served: string | undefined): string {
 }
 
 /** The names, in the platform's order, each with the date it was created when the list says. */
-export function renderSecretList(list: SecretList): string {
+function renderSecretList(list: SecretList): string {
 	if (list.secrets.length === 0) return "No secrets in your organization yet.";
 	const names = list.secrets.map((secret) => plain(secret.name));
 	const width = Math.max("NAME".length, ...names.map((name) => name.length));
@@ -155,7 +155,7 @@ export async function secretsList(input: { json: boolean } & SecretsSeams): Prom
 }
 
 /** How a run or set document names a secret, printed once it exists. */
-export function namingLines(name: string): string[] {
+function namingLines(name: string): string[] {
 	return [
 		"A run or set document names it under setup.secrets, by the environment variable the run reads it as:",
 		"",
@@ -260,7 +260,7 @@ export async function secretsDelete(
 	let found: SecretEntry | undefined;
 	try {
 		const client = clientOf(input);
-		// The door deletes by id; a person names a secret. The list is where one becomes the other.
+		// The API deletes by id; a person names a secret. The list maps one to the other.
 		found = (await client.list()).secrets.find((secret) => secret.name === name);
 		if (found?.id !== undefined) await client.remove(found.id);
 	} catch (error) {

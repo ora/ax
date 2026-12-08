@@ -8,7 +8,7 @@ const MARKED: AnswerPalette = {
 	block: (text) => `<k>${text}</k>`,
 };
 
-// The answer of a live run on 2026-12-08, as the agent wrote it.
+// An answer as an agent wrote it.
 const ANSWER = [
 	"Here are the results:",
 	"",
@@ -53,6 +53,13 @@ describe("answerRows", () => {
 		expect(answerRows("__bold__ word", MARKED)).toEqual(["<b>bold</b> word"]);
 		expect(answerRows("snake__case__name and **star**", MARKED)).toEqual([
 			"snake__case__name and <b>star</b>",
+		]);
+	});
+
+	it("keeps a heading's trailing # unless a space sets it apart, as Markdown does", () => {
+		expect(answerRows("## Use C#\n# Results ##", MARKED)).toEqual([
+			"<b>Use C#</b>",
+			"<b>Results</b>",
 		]);
 	});
 

@@ -297,7 +297,7 @@ describe("ax secrets delete", () => {
 });
 
 describe("a platform key ora rejects", () => {
-	it("exits 2 with KEY_REJECTED, as ax run validate does, when the key exchange refuses it", async () => {
+	it("exits 2 with KEY_REJECTED when the key exchange refuses it", async () => {
 		const ora = fakeOra(() => undefined, { status: 401 });
 		expect(await secretsList({ json: true, ...seamsFor(ora) })).toBe(2);
 		expect(ora.calls()).toEqual([]);
@@ -307,7 +307,7 @@ describe("a platform key ora rejects", () => {
 		expect(said()).toContain("Check ORA_API_KEY");
 	});
 
-	it("exits 2 when the secrets door refuses it after a renewal, with ora's body under --json", async () => {
+	it("exits 2 when the secrets API refuses it after a renewal, with ora's body under --json", async () => {
 		const refusal = { error: "Unauthorized" };
 		const ora = fakeOra(() => ({ status: 401, body: refusal }));
 		expect(await secretsList({ json: true, ...seamsFor(ora) })).toBe(2);

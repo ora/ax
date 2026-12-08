@@ -36,6 +36,20 @@ describe("hiddenPrompt", () => {
 		expect(await answer).toBe("abc");
 	});
 
+	it("drops an escape sequence whose bytes arrive in separate reads", async () => {
+		const terminal = fakeTerminal();
+		const answer = hiddenPrompt("Value: ", terminal);
+		terminal.type("ab\u001b", "[D", "c\u001b[1;5", "C", "d\r");
+		expect(await answer).toBe("abcd");
+	});
+
+	it("ignores a lone Escape and keeps what is typed after it", async () => {
+		const terminal = fakeTerminal();
+		const answer = hiddenPrompt("Value: ", terminal);
+		terminal.type("ab\u001bcd\r");
+		expect(await answer).toBe("abcd");
+	});
+
 	it("reads a character split across two chunks whole", async () => {
 		const terminal = fakeTerminal();
 		const answer = hiddenPrompt("Value: ", terminal);

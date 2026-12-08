@@ -54,7 +54,7 @@ function clientOver(answers: { status: number; body?: unknown }[]) {
 }
 
 describe("createSecretsClient", () => {
-	it("lists, creates and deletes at the secrets door with the credential's bearer, returning what was served", async () => {
+	it("lists, creates and deletes with the credential's bearer, returning what was served", async () => {
 		const list = { secrets: [META] };
 		const { client, requests } = clientOver([
 			{ status: 200, body: list },

@@ -1,5 +1,5 @@
-import type { JourneyStep } from "./platform.js";
-import type { RunParams, Setup } from "./run-spec.js";
+import type { JourneyStep } from "./platform";
+import type { RunParams, Setup } from "./run-spec";
 
 /** A standalone evaluation on Ora's front, created using POST /studio/v1/runs (and checked by its preview). */
 export interface StandaloneRequest {

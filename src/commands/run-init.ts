@@ -6,11 +6,11 @@ import type { DocumentKind } from "../run-file/shape";
 import { STARTER_FILE, starterDocument } from "../run-file/starter";
 import { EXIT } from "./exit-codes";
 
-/** The starter is YAML, so it is written only under a YAML name. */
-const YAML_EXTENSIONS: ReadonlySet<string> = new Set([".yaml", ".yml"]);
-
 // `ax run init [path] [--set]`: a commented starter request document, written where the person asks
 // and never over a file that is already there. It is the person's document, not ax's configuration.
+
+/** The starter is YAML, so it is written only under a YAML name. */
+const YAML_EXTENSIONS: ReadonlySet<string> = new Set([".yaml", ".yml"]);
 
 export interface InitInput {
 	path?: string;
@@ -41,7 +41,7 @@ export function runInit(input: InitInput): number {
 		return EXIT.USAGE;
 	}
 	try {
-		(input.write ?? writeNew)(path, starterDocument(kind, input.origin, path, "ax"));
+		(input.write ?? writeNew)(path, starterDocument(kind, input.origin, path));
 	} catch (error) {
 		const code = (error as { code?: unknown }).code;
 		reportError(
