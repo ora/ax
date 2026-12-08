@@ -16,7 +16,7 @@ params:
 
 setup:
   # Environment variable name -> the NAME of a secret in your organization on Ora's front (never a value).
-  # Create one with {{bin}} secrets create linear-api-key, or in Studio under Settings → Secrets.
+  # Create one in Studio under Settings → Secrets (or from this CLI), then name it here.
   secrets:
     LINEAR_API_KEY: linear-api-key
   # Prepared before the agent starts. Instead of run, file: ./setup.sh reads a script from beside this document.
@@ -38,8 +38,7 @@ setup:
   # repo:
   #   url: https://github.com/acme/linear-scripts
   #   ref: main
-  # Skills by name: builtin:<id>, a skill of your organization by its slug (added in Studio under
-  # Settings → Skills), custom:<id> or git:<id>.
+  # Skills: one of your Studio skills by its slug (Settings → Skills), or builtin:<id>.
   # skills: [issue-triage]
 `;
 
@@ -59,7 +58,7 @@ agents:
 repeat: 2
 
 # Shared by every variant. Secrets are named: environment variable -> the NAME of a secret in your organization
-# ({{bin}} secrets create <name>, or Studio under Settings → Secrets).
+# (create one in Studio under Settings → Secrets).
 setup:
   secrets:
     LINEAR_API_KEY: linear-api-key
