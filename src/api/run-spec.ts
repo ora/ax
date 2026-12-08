@@ -58,7 +58,7 @@ export interface Setup {
 	script?: string | ScriptSetup;
 	packages?: { npm?: string[]; pip?: string[] };
 	mcp?: McpServer[];
-	/** `builtin:<id>`, an organization skill's name, `custom:<id>` or `git:<id>`. */
+	/** One of the organization's Studio skills by its slug, or `builtin:<id>`. */
 	skills?: string[];
 	/** Secrets exposed to the agent itself, by environment variable name. */
 	env?: EnvName[];
