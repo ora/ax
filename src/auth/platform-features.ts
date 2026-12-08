@@ -19,6 +19,12 @@ export const RUNS_FEATURE: PlatformFeature = { scopes: ["runs:read", "runs:write
  */
 export const SECRET_BINDING_FEATURE: PlatformFeature = { scopes: ["secrets:bind"] };
 
+/**
+ * `ax secrets`: list the organization's secrets by name (secrets:read), create one and delete one
+ * (secrets:write; a delete finds the secret's id in the list first). A value is never read back.
+ */
+export const SECRETS_FEATURE: PlatformFeature = { scopes: ["secrets:read", "secrets:write"] };
+
 /** Front management scopes available at sign-in. Transmitter minting needs a separate approval. */
 export const FRONT_FEATURE: PlatformFeature = {
 	scopes: [
@@ -44,6 +50,7 @@ export const PLATFORM_FEATURES: readonly PlatformFeature[] = [
 	TUNNEL_FEATURE,
 	RUNS_FEATURE,
 	SECRET_BINDING_FEATURE,
+	SECRETS_FEATURE,
 	FRONT_FEATURE,
 ];
 

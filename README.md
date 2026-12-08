@@ -30,6 +30,7 @@ Commands:
 - **`webmcp-audit <url>`** — audit a page's `document.modelContext` tools in a real browser. Works on any http(s) URL, localhost included, so you can check a surface before you publish it. Measures the page the way ora's capture worker does and has ora score it; nothing is stored, published, or ranked.
 - **`journey --domain <site>`** — run a real AI agent at a site on one of ora's curated tasks through the public journey API: no key, no workspace. A partner API key unlocks a goal of your own and a larger allowance. `ax deep-journey <url>` is a supported alias.
 - **`run "<goal>"`** — run one evaluation on Ora's front. For multiple goals, harnesses or repeats use [`ax run set create`](#evaluation-sets). Both require a sign-in or API key for Ora's front.
+- **`secrets list|create|delete`** — your organization's named secrets on Ora's front, which a [request document](#request-documents) names under `setup.secrets`. A value is read from a hidden prompt or stdin, never the command line, and never shown again. [Secrets](#secrets).
 - **`front`** — create sites, configure website connections, and manage an existing Front. [Site management guide](#manage-an-agent-front-site).
 - **`skill [name]`** — list, print, or install ora's agent skills, digest-verified from the public registry.
 - **`generate-files <domain>`** — draft the files agents look for on a site (`ard.json`, `ai-catalog.json`, `poppy.json`, `llms.txt`, a `robots.txt` edit, an API catalog, MCP server cards), filled in from ora's last scan of the domain.
@@ -388,7 +389,7 @@ ax whoami     # show the account ax uses on Ora's front
 ax logout     # end the sign-in, on ora and on this machine
 ```
 
-`ax login` prints a link and a short code, opens the link in your browser, and waits while you sign in and approve. If ora's sign-in server stops answering for a moment while you do, ax waits a little longer and tries again. Pass `--no-browser` to only print the link, for example over SSH. Approve only a sign-in you started yourself. The approval covers `runs:read` and `runs:write` for runs and sets, `tunnels:write` and `tunnels:connect` for audit tunnels, and read/write access to Front sites, website connections, pages, agent access, requests, and actions, plus read access to agent traffic. You can also approve `front.transmitters:mint` to create a transmitter credential. Webhook signing keys require a separate permission outside `ax login`. ora never grants more than your role allows. A viewer, for example, can hand over read access only.
+`ax login` prints a link and a short code, opens the link in your browser, and waits while you sign in and approve. If ora's sign-in server stops answering for a moment while you do, ax waits a little longer and tries again. Pass `--no-browser` to only print the link, for example over SSH. Approve only a sign-in you started yourself. The approval covers `runs:read` and `runs:write` for runs and sets, `secrets:bind` to name your organization's secrets in a run's setup, `secrets:read` and `secrets:write` for [`ax secrets`](#secrets), `tunnels:write` and `tunnels:connect` for audit tunnels, and read/write access to Front sites, website connections, pages, agent access, requests, and actions, plus read access to agent traffic. You can also approve `front.transmitters:mint` to create a transmitter credential. Webhook signing keys require a separate permission outside `ax login`. ora never grants more than your role allows. A viewer, for example, can hand over read access only.
 
 The sign-in renews itself, and is stored in `~/.config/ax/session.json` (`$XDG_CONFIG_HOME/ax` when set, `%APPDATA%\ax` on Windows), readable by your account only. It lasts until you run `ax logout` or disconnect **ax** in ora under Settings › Connected apps. `ax logout` removes the file first and then ends the sign-in on ora, so nothing is left on disk even when ora can't be reached; it also removes a file this version of ax can't read. After that, ora refuses the next command, and a tunnel the sign-in opened closes within about half a minute. A sign-in is tied to its API address. If `ORA_PLATFORM_URL` points elsewhere, ax keeps the saved credential on this machine.
 
@@ -643,7 +644,7 @@ agent: claude-code
 params:
   reasoningEffort: medium
 setup:
-  secrets:                     # environment variable -> the NAME of a secret in your organization
+  secrets:                     # environment variable -> the NAME of a secret in your organization (ax secrets create)
     LINEAR_API_KEY: linear-api-key
   repo:
     url: https://github.com/acme/linear-scripts
@@ -662,7 +663,7 @@ setup:
   env: [LINEAR_API_KEY]        # secrets the agent itself can read
 ```
 
-The first line points editors that speak the YAML language server at the schema, so fields complete and are checked as you type. Secrets are always named, never written out: ora reads their values from your organization. Which `params` and setup parts an agent takes is in `ax run set agents --json` (`capabilities`).
+The first line points editors that speak the YAML language server at the schema, so fields complete and are checked as you type. Secrets are always named, never written out: ora reads their values from your organization. Create one in Studio (Settings → Secrets) or with [`ax secrets create`](#secrets); a skill is added in Studio (Settings → Skills) and named by its slug. Which `params` and setup parts an agent takes is in `ax run set agents --json` (`capabilities`).
 
 - **Flags override the document.** `--domain` replaces `site`, `--agent` replaces `agent` (a set's `agents`), and `--agents`, `--model`, `--levels`, `--brand`, `--docs`, `--exact` and `--repeat` replace their fields. A goal typed replaces `goal`; goals typed replace a set's `goals`. ax checks only which command a document is for: one with `goals`, `variants` or a list of `agents` is a set, and `ax run` refuses it (exit `2`, naming `ax run set create -f <file>`); one with `goal` is a single run, and the set command refuses it. Every other field is ora's to accept or refuse.
 - **Local references are resolved before sending.** `setup.script.file` (and a variant's) is read relative to the document (the working directory for stdin) and sent as `run`, its `runtime` taken from the extension when the document names none (`.sh`/`.bash` bash, `.js`/`.mjs`/`.cjs` javascript, `.py` python, anything else bash); giving both `file` and `run` is a usage error. A `setup.repo.ref` that is a branch or tag rather than a full commit is pinned to its commit with your own git (`git ls-remote`, no prompt, 15 s), which is what lets a private repository's branch work: ora never reads a secret's value, so it cannot list a private repository's refs. When git is missing or cannot read the repository, the ref is sent as written and ora resolves a public repository itself. A skill naming a local folder (`./`, `../`, `/`, `~/`) is refused: uploading local skill folders is not supported yet, so add the skill in Studio (Settings → Skills) and name it by its slug.
@@ -698,6 +699,36 @@ variants:
           headers: { Authorization: "Bearer ${LINEAR_API_KEY}" }
 ```
 
+### Secrets
+
+A run or set document names a secret under `setup.secrets`; `ax secrets` is where one is made. Secrets belong to your organization on Ora's front, and are created in Studio (Settings → Secrets) or here.
+
+```
+ax secrets list [--json]                 # your organization's secrets, by name
+ax secrets create <name> [--json]        # the value: a hidden prompt, or stdin
+ax secrets delete <name> [--json]
+```
+
+```sh
+ax secrets create linear-api-key                          # at a terminal: asks for the value, hidden
+printf %s "$LINEAR_API_KEY" | ax secrets create linear-api-key   # in a script or CI: from stdin
+```
+
+- **The value never goes on the command line**, where it would land in shell history and in every process listing: there is no flag for it. At a terminal `create` asks for it without echoing what you type; anywhere else it reads all of stdin, dropping one trailing line break (so `echo "$TOKEN" |` stores the token itself). An empty value is refused and nothing is sent. ora stores the value encrypted and never serves it back: keep your own copy if you need one. To change a value, delete the secret and create it again.
+- **A document names it by that name**, as the environment variable the run reads it as:
+
+  ```yaml
+  setup:
+    secrets:
+      LINEAR_API_KEY: linear-api-key
+  ```
+
+- **`list`** prints each name with the date it was created. A Viewer sees names only.
+- **`delete`** finds the secret by its name in the list, then deletes it; a name your organization has no secret by is refused.
+- **`--json`** prints ora's answer as served: the list, the new secret's metadata (never its value), or `null` for a delete, which answers with no body. An error prints ora's error body, or the `{ "error": { "code", "message", "next" } }` envelope when there is none.
+
+It signs as every command on Ora's front does: `ORA_API_KEY` when set (with the `secrets:read` and `secrets:write` scopes), else your `ax login` sign-in. ora grants no more than your role allows. Exit codes: `0` done · `2` usage, no credential, or ora refused (a name already taken, reserved for a platform service or invalid; no secret by that name; a rejected key, `KEY_REJECTED`) · `3` the API failed · `130` Ctrl-C at the prompt.
+
 ## Environment variables
 
 All configuration is environment-first: the consumer defines the variables, the CLI only reads them.
@@ -708,10 +739,10 @@ A `.env` in the working directory is read on startup — copy `.env.example` and
 |---|---|---|---|
 | `DO_NOT_TRACK` | CLI usage reporting | — | Set to `1` to omit the command usage header |
 | `ORA_API_URL` | audit, webmcp-audit, journey (free), skill, generate-files | `https://ora.ai` | Public API base (no auth); also the ingest base for `webmcp-audit` |
-| `ORA_PLATFORM_URL` | front, run, audit `--tunnel ora`, login, whoami, logout | `https://api.ora.ai` | Base URL for the authenticated API. `ax login` signs in at its `account.` host. `https://api.agentfront.sh`, the default before 0.12, serves the same API and still works with a key |
+| `ORA_PLATFORM_URL` | front, run, secrets, audit `--tunnel ora`, login, whoami, logout | `https://api.ora.ai` | Base URL for the authenticated API. `ax login` signs in at its `account.` host. `https://api.agentfront.sh`, the default before 0.12, serves the same API and still works with a key |
 | `ORA_TUNNEL` | audit | — (optional) | `ora` opens ora's own tunnel for a local target (same as `--tunnel ora`) |
 | `ORA_TUNNEL_CMD` | audit | — (optional) | Tunnel command for a local target (same as `--tunnel-cmd`); wins over `ORA_TUNNEL` |
-| `ORA_API_KEY` | front, run, audit `--tunnel ora`, whoami | — (or `ax login`) | API key from Ora's front (`ora_sk_…`); exchanged for a bearer token for Front commands, a journey, the tunnel (which needs the `tunnels:write` + `tunnels:connect` scopes) and a set of journeys (`runs:write` + `runs:read`), and sent as itself to ora's `/auth/identity` by `whoami`, held to the same address rule. Used before a sign-in when both are there |
+| `ORA_API_KEY` | front, run, secrets, audit `--tunnel ora`, whoami | — (or `ax login`) | API key from Ora's front (`ora_sk_…`); exchanged for a bearer token for Front commands, a journey, the tunnel (which needs the `tunnels:write` + `tunnels:connect` scopes), a set of journeys (`runs:write` + `runs:read`) and `ax secrets` (`secrets:read` + `secrets:write`), and sent as itself to ora's `/auth/identity` by `whoami`, held to the same address rule. Used before a sign-in when both are there |
 | `ORA_SCAN_API_KEY` | audit, journey (free), webmcp-audit | — (optional) | ora-issued scan API key; lifts every scan rate limit (issued manually by ora). the free journey and webmcp-audit accept it as a partner-key fallback |
 | `ORA_PARTNER_API_KEY` | journey (free), webmcp-audit | — (optional) | ora-issued partner API key; unlocks a goal of your own and the 1000/24h keyed allowance on the free journey, and lifts webmcp-audit's daily limit |
 | `CHROME_PATH` | webmcp-audit | — (auto-detected) | The Chrome to launch, when yours is not in a standard location |

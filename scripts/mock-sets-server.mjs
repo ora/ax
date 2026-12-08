@@ -14,6 +14,11 @@
 //   GET  /studio/v1/sets/:id             the set: running on the first read, complete after it
 //   POST /studio/v1/sets/:id/cancel      { setId, cancelled: true }
 //
+// and the organization's secrets (`ax secrets`), held in memory for as long as the server runs:
+//   GET    /studio/v1/secrets            { secrets: [metadata] }, never a value
+//   POST   /studio/v1/secrets            201 { secret: metadata }; 409 secret_name_taken
+//   DELETE /studio/v1/secrets/:id        204
+//
 // The set bodies are checked-in captures of the real platform's answers
 // (src/journey-set/__fixtures__/), served untouched; the cancel and refusal bodies are the
 // platform's own, copied from its source. `mode` reaches the refusals:
@@ -21,6 +26,7 @@
 //   product   403 PRODUCT_REQUIRED, the organization does not hold the product
 //   down      503 ENGINE_UNAVAILABLE on every sets call
 
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, join } from "node:path";
@@ -65,6 +71,51 @@ function send(res, status, body) {
 
 let reads = 0;
 
+/** The secrets created so far, by name: metadata only, as the platform answers (the value is dropped). */
+const secrets = new Map();
+
+function readBody(req) {
+	return new Promise((resolve) => {
+		let text = "";
+		req.on("data", (chunk) => {
+			text += chunk;
+		});
+		req.on("end", () => resolve(text ? JSON.parse(text) : {}));
+	});
+}
+
+async function secretsRoute(req, res, pathname) {
+	if (req.method === "GET" && pathname === "/studio/v1/secrets")
+		return send(res, 200, { secrets: [...secrets.values()] });
+	if (req.method === "POST" && pathname === "/studio/v1/secrets") {
+		const { name } = await readBody(req);
+		if (secrets.has(name))
+			return send(res, 409, {
+				error: "secret_name_taken",
+				message: `A secret named "${name}" already exists`,
+			});
+		const now = new Date().toISOString();
+		const secret = {
+			id: randomUUID(),
+			organizationId: "org-mock",
+			name,
+			createdBy: "user-mock",
+			createdAt: now,
+			updatedAt: now,
+		};
+		secrets.set(name, secret);
+		return send(res, 201, { secret });
+	}
+	const id = pathname.split("/")[4];
+	const found = [...secrets.values()].find((secret) => secret.id === id);
+	if (req.method === "DELETE" && found) {
+		secrets.delete(found.name);
+		res.writeHead(204);
+		return res.end();
+	}
+	return send(res, 404, { error: "not_found", message: "No such secret." });
+}
+
 const server = createServer((req, res) => {
 	const { pathname } = new URL(req.url, `http://localhost:${PORT}`);
 	const route = `${req.method} ${pathname}`;
@@ -72,6 +123,7 @@ const server = createServer((req, res) => {
 	if (route === "POST /auth/token") return send(res, 200, { token: "mock-bearer" });
 	if (!pathname.startsWith("/studio/v1/")) return send(res, 404, { error: "not found" });
 	if (REFUSALS[MODE]) return send(res, ...REFUSALS[MODE]);
+	if (pathname.startsWith("/studio/v1/secrets")) return void secretsRoute(req, res, pathname);
 
 	if (route === "POST /studio/v1/sets/preview") {
 		const preview = fixture("preview");

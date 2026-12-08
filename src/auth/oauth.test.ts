@@ -68,6 +68,9 @@ describe("where ax signs in", () => {
 			"runs:write",
 			// A setup that names one of the organization's secrets binds it by name.
 			"secrets:bind",
+			// ax secrets: list the organization's secrets by name (read), create and delete one (write).
+			"secrets:read",
+			"secrets:write",
 			"front.sites:read",
 			"front.sites:write",
 			"front.connect:read",

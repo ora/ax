@@ -66,6 +66,7 @@ check("--help exits 0 and lists every command", () => {
 		"login",
 		"logout",
 		"whoami",
+		"secrets",
 	]) {
 		if (!help.includes(command)) throw new Error(`help omits "${command}"`);
 	}
@@ -122,6 +123,12 @@ check("run --help exits 0", () => ax(["run", "--help"]));
 check("login --help exits 0", () => ax(["login", "--help"]));
 check("logout --help exits 0", () => ax(["logout", "--help"]));
 check("whoami --help exits 0", () => ax(["whoami", "--help"]));
+check("secrets --help exits 0 and shows each operation's usage", () => {
+	const help = ax(["secrets", "--help"]);
+	for (const piece of ["ax secrets list", "ax secrets create <name>", "ax secrets delete <name>"]) {
+		if (!help.includes(piece)) throw new Error(`secrets --help omits "${piece}"`);
+	}
+});
 
 // Each call below fails on its flags before any network call, so these run offline.
 function axFails(args) {
@@ -206,6 +213,15 @@ check(
 	},
 );
 
+check(
+	"secrets list with no credential is a usage error that names ax login, before any call",
+	() => {
+		const { status, stderr } = axSignedOut(["secrets", "list"]);
+		if (status !== 2) throw new Error(`exit ${status}, want 2`);
+		if (!stderr.includes("ax login")) throw new Error("the error does not name ax login");
+	},
+);
+
 const SETS_PORT = 8798;
 const mock = spawn(process.execPath, ["scripts/mock-sets-server.mjs", String(SETS_PORT)], {
 	stdio: ["ignore", "pipe", "inherit"],
@@ -215,9 +231,10 @@ await new Promise((ready, reject) => {
 	mock.once("error", reject);
 	mock.once("exit", (code) => reject(new Error(`mock sets server exited ${code}`)));
 });
-function axSet(args) {
+function axSet(args, input) {
 	return spawnSync(process.execPath, [BIN, ...args], {
 		encoding: "utf8",
+		input,
 		env: {
 			...process.env,
 			XDG_CONFIG_HOME: home,
@@ -255,6 +272,28 @@ try {
 			if (!run.stderr.includes("Nothing was launched"))
 				throw new Error("did not say nothing launched");
 			if (run.stdout !== "") throw new Error("stdout is not empty");
+		},
+	);
+
+	check(
+		"secrets create reads the value from stdin, never prints it, and list and delete find it",
+		() => {
+			const value = "smoke-value-never-shown";
+			const created = axSet(["secrets", "create", "smoke-token"], `${value}\n`);
+			if (created.status !== 0) throw new Error(`create exit ${created.status}: ${created.stderr}`);
+			if (!created.stdout.includes("never be shown again")) throw new Error("no never-again line");
+			if (!created.stdout.includes("ENV: smoke-token")) throw new Error("no setup.secrets lines");
+			if (`${created.stdout}${created.stderr}`.includes(value))
+				throw new Error("the value was printed");
+			const again = axSet(["secrets", "create", "smoke-token"], value);
+			if (again.status !== 2) throw new Error(`a taken name exited ${again.status}, want 2`);
+			const listed = axSet(["secrets", "list", "--json"]);
+			const names = JSON.parse(listed.stdout).secrets.map((secret) => secret.name);
+			if (!names.includes("smoke-token")) throw new Error("list does not name it");
+			const deleted = axSet(["secrets", "delete", "smoke-token"]);
+			if (deleted.status !== 0) throw new Error(`delete exit ${deleted.status}: ${deleted.stderr}`);
+			const gone = axSet(["secrets", "delete", "smoke-token"]);
+			if (gone.status !== 2) throw new Error(`deleting it again exited ${gone.status}, want 2`);
 		},
 	);
 
