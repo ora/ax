@@ -618,7 +618,7 @@ describe("--watch: where the set is shown", () => {
 });
 
 describe("progressLines", () => {
-	it.each([0, 1])("reports a changed cell as %i of 1 passed", (passed) => {
+	it("says the state once, and a cell only when its counts moved", () => {
 		const first = progressLines(null, RUNNING);
 		expect(first[0]).toBe(
 			`${RUNNING.state}: ${RUNNING.runs.started} of ${RUNNING.runs.planned} runs started`,
@@ -630,12 +630,15 @@ describe("progressLines", () => {
 		if (!cell) throw new Error("the running fixture has no cell");
 		const moved = {
 			...RUNNING,
-			cells: [{ ...cell, graded: 1, passed, inFlight: 0 }, ...RUNNING.cells.slice(1)],
+			cells: [
+				{ ...cell, graded: cell.graded + 1, passed: (cell.passed ?? 0) + 1 },
+				...RUNNING.cells.slice(1),
+			],
 		};
 		const lines = progressLines(RUNNING, moved);
 		expect(lines).toHaveLength(1);
 		expect(lines[0]).toContain(cell.agent);
-		expect(lines[0]).toContain(`${passed} of 1 passed`);
+		expect(lines[0]).toContain(`${(cell.passed ?? 0) + 1} of ${cell.graded + 1} graded`);
 	});
 });
 

@@ -37,7 +37,7 @@ export function progressLines(before: SetDocument | null, after: SetDocument): s
 		const goal = after.goals.length > 1 ? `goal ${cell.goal} · ` : "";
 		const going = cell.inFlight > 0 ? `, ${cell.inFlight} still running` : "";
 		lines.push(
-			`${goal}${labelOf(cell.level)} · ${cell.agent}: ${cell.passed ?? 0} of ${cell.graded} passed${going}`,
+			`${goal}${labelOf(cell.level)} · ${cell.agent}: ${cell.passed ?? 0} of ${cell.graded} graded${going}`,
 		);
 	}
 	return lines;
