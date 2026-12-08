@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.0](https://github.com/ora/ax/compare/v0.18.0...v0.19.0) (2026-12-08)
+
+
+### Features
+
+* **cli:** use Studio v1 for runs and evaluation sets ([#127](https://github.com/ora/ax/issues/127)) ([9b95d84](https://github.com/ora/ax/commit/9b95d841566122103aea60f55a0f52bc407ae6c4))
+
 ## [0.18.0](https://github.com/ora/ax/compare/v0.17.0...v0.18.0) (2026-12-06)
 
 
