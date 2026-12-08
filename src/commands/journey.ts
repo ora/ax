@@ -1,5 +1,5 @@
 import { platformBase } from "../api/platform-origins";
-import { type AxClient, createSetsClient } from "../api/sets";
+import { createSetsClient } from "../api/sets";
 import { runIsLive, type StandaloneRun } from "../api/standalone";
 import { RUNS_FEATURE } from "../auth/platform-features";
 import { type PlatformCredentials, platformCredentials } from "../auth/resolve-credential";
@@ -16,7 +16,6 @@ import { launchHistory, launchMayHaveStarted } from "./launch-recovery";
 
 export interface JourneyCommandInput {
 	intent: string;
-	makeClient?: (signal?: AbortSignal) => AxClient;
 	domain?: string;
 	agent?: string;
 	model?: string;
@@ -85,8 +84,7 @@ export async function journeyCommand(
 	let created: StandaloneRun | undefined;
 	const interrupt = onInterrupt();
 	try {
-		const client =
-			input.makeClient?.(interrupt.signal) ?? defaultRunClient(interrupt.signal, deps.credentials);
+		const client = defaultRunClient(interrupt.signal, deps.credentials);
 		const receipt = await client.createRun({
 			goal: input.intent,
 			...(input.domain !== undefined ? { site: input.domain } : {}),
@@ -137,15 +135,10 @@ function runViewStep(runId: string, json: boolean): NextStep {
 	};
 }
 
-export async function viewRun(
-	runId: string,
-	json: boolean,
-	waitMinutes?: number,
-	makeClient?: (signal?: AbortSignal) => AxClient,
-): Promise<number> {
+export async function viewRun(runId: string, json: boolean, waitMinutes?: number): Promise<number> {
 	const interrupt = onInterrupt();
 	try {
-		const client = makeClient?.(interrupt.signal) ?? defaultRunClient(interrupt.signal);
+		const client = defaultRunClient(interrupt.signal);
 		const run = await client.getRun(runId);
 		const evidence =
 			waitMinutes !== undefined && runIsLive(run)

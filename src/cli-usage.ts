@@ -25,12 +25,7 @@ const knownCommands = Object.values(commandsFor).flat();
 const invocation = new AsyncLocalStorage<{ command: Command; header: string; readView: boolean }>();
 
 /** Called only by the executable. The library has no invocation to report. */
-export function withCliUsage<T>(
-	version: string,
-	args: string[],
-	run: () => T,
-	bin: "ax" | "ora" = "ax",
-): T {
+export function withCliUsage<T>(version: string, args: string[], run: () => T): T {
 	if (process.env.DO_NOT_TRACK === "1") return run();
 	const [name, subcommand, action] = args;
 	let candidate = name;
@@ -42,12 +37,12 @@ export function withCliUsage<T>(
 	const end = args.indexOf("--");
 	const options = end === -1 ? args : args.slice(0, end);
 	const flags = (options.includes("--json") ? "j" : "") + (options.includes("--watch") ? "w" : "");
-	const header = `${bin}/${version} ${randomUUID()} ${command} ${flags || "-"}`;
+	const header = `ax/${version} ${randomUUID()} ${command} ${flags || "-"}`;
 	return invocation.run({ command, header, readView: false }, run);
 }
 
 function isUsageDestination(base: string): boolean {
-	const url = URL.canParse(base) ? new URL(base) : null;
+	const url = URL.parse(base);
 	if (url?.protocol !== "https:" || url.port || url.username || url.password) return false;
 	return (
 		url.hostname === "ora.ai" ||

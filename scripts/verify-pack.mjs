@@ -50,11 +50,6 @@ for (const [name, target] of Object.entries(pkg.bin)) {
 	}
 }
 
-for (const target of Object.values(pkg.exports["./run"])) {
-	const path = target.replace(/^\.\//, "");
-	if (!byPath.has(path)) problems.push(`Missing run entry point: ${path}`);
-}
-
 // .env.example is intentionally shipped; a real .env never should be.
 for (const path of byPath.keys()) {
 	if (path === ".env" || (path.startsWith(".env.") && path !== ".env.example")) {

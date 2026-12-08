@@ -1,5 +1,4 @@
-import { runExecutable } from "../report/next-line";
-import { type PlatformFeature, scopeList } from "./platform-features.js";
+import { type PlatformFeature, scopeList } from "./platform-features";
 
 // The ways a platform credential fails before or while it is used, each the error that says so.
 // commands/credential-failure.ts reads them the same way for every command.
@@ -21,7 +20,7 @@ export class NotSignedInError extends Error {
 			? ` Your ax sign-in is for ${input.signedInFor}, not ${input.base}.`
 			: "";
 		super(
-			`Not signed in to Ora's front. Run ${runExecutable()} login to sign in through your browser, or set ORA_API_KEY to ${key} in your environment or a local .env file (see .env.example).${elsewhere}`,
+			`Not signed in to Ora's front. Run ax login to sign in through your browser, or set ORA_API_KEY to ${key} in your environment or a local .env file (see .env.example).${elsewhere}`,
 		);
 		this.name = "NotSignedInError";
 	}

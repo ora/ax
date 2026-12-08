@@ -640,7 +640,7 @@ const main = () =>
 
 const args = process.argv.slice(2);
 if (args[0] === "run") {
-	void executeRun(args.slice(1), { version: pkg.version }).then((code) => {
+	void withCliUsage(pkg.version, args, () => executeRun(args.slice(1))).then((code) => {
 		process.exitCode = code;
 	});
 } else {

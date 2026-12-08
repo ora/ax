@@ -15,7 +15,7 @@ import type { SetProgress } from "../journey-set/set-progress";
 import { isRunLimitError, workspaceUsageStep } from "../journey-set/usage";
 import { errorChain, servedBody } from "../report/error-chain";
 import { type CommandError, reportError } from "../report/json-error";
-import { axCall, type NextStep, placeholder, printNext, runExecutable } from "../report/next-line";
+import { axCall, type NextStep, placeholder, printNext } from "../report/next-line";
 import { plain } from "../ui/ansi";
 import { credentialFailure } from "./credential-failure";
 import { EXIT } from "./exit-codes";
@@ -35,7 +35,6 @@ export const DEFAULT_WAIT_MINUTES = 60;
 /** Tests only; there is no flag for any of these. */
 interface Seams {
 	client?: SetsClient;
-	makeClient?: () => SetsClient;
 	/** Which credential signs the calls: ax's own chain unless a caller (a test, the command) hands one in. */
 	credentials?: PlatformCredentials;
 	now?: () => number;
@@ -156,9 +155,8 @@ function failedCall(error: unknown, json: boolean, next: NextStep): number {
  * The client a command calls with: the one handed in, else one that signs with the first credential
  * the chain holds for this platform. None is a NotSignedInError, which failedCall words.
  */
-function clientOf(input: Pick<Seams, "client" | "makeClient" | "credentials">): SetsClient {
+function clientOf(input: Pick<Seams, "client" | "credentials">): SetsClient {
 	if (input.client) return input.client;
-	if (input.makeClient) return input.makeClient();
 	const base = platformBase();
 	const credential = (input.credentials ?? platformCredentials()).chain.resolve(base, RUNS_FEATURE);
 	return createSetsClient({ base, credential });
@@ -323,7 +321,7 @@ export async function journeySetView(input: SetViewInput): Promise<number> {
 		return fail(
 			{
 				code: "INVALID_SET",
-				message: `${runExecutable()} run set view needs a set id`,
+				message: `ax run set view needs a set id`,
 				next: listStep,
 			},
 			EXIT.USAGE,
@@ -365,7 +363,7 @@ export async function journeySetView(input: SetViewInput): Promise<number> {
 }
 
 export async function journeySetAgents(
-	input: { json: boolean } & Pick<Seams, "client" | "makeClient" | "credentials">,
+	input: { json: boolean } & Pick<Seams, "client" | "credentials">,
 ): Promise<number> {
 	const { json } = input;
 	try {
@@ -397,7 +395,7 @@ export async function journeySetAgents(
 }
 
 export async function journeySetList(
-	input: { json: boolean } & Pick<Seams, "client" | "makeClient" | "credentials">,
+	input: { json: boolean } & Pick<Seams, "client" | "credentials">,
 ): Promise<number> {
 	const { json } = input;
 	try {
@@ -433,10 +431,7 @@ export async function journeySetList(
 }
 
 export async function journeySetCancel(
-	input: { id: string | undefined; json: boolean } & Pick<
-		Seams,
-		"client" | "makeClient" | "credentials"
-	>,
+	input: { id: string | undefined; json: boolean } & Pick<Seams, "client" | "credentials">,
 ): Promise<number> {
 	const { json } = input;
 	const listStep: NextStep = {
@@ -447,7 +442,7 @@ export async function journeySetCancel(
 		return fail(
 			{
 				code: "INVALID_SET",
-				message: `${runExecutable()} run set cancel needs a set id`,
+				message: `ax run set cancel needs a set id`,
 				next: listStep,
 			},
 			EXIT.USAGE,
