@@ -26,6 +26,17 @@ export interface SkippedLevel {
 	note: string;
 }
 
+/** A variant as the preview serves it: keyed like its row in `levels`, with the setup it would run. */
+export interface PreviewVariant {
+	key: string;
+	label: string;
+	baseline: boolean;
+	/** The agents this variant runs. */
+	agents: string[];
+	/** The variant's resolved setup, the set's own merged in (secrets by name); null when none. */
+	setup: unknown;
+}
+
 /** `POST /studio/v1/sets/preview`: what the set is and what it would start. Nothing is created. */
 export interface SetPreview {
 	site: string;
@@ -34,8 +45,8 @@ export interface SetPreview {
 	/** What `levels` lists: levels of help, or (for "variants") the variants, keyed by name. Absent before variants. */
 	groups?: SetGroups;
 	levels: { key: string; label: string; prompt: string | null }[];
-	/** The variants as the request named them, or null; absent on a platform that predates them. */
-	variants?: Variant[] | null;
+	/** The variants, keyed like their rows, or null; absent on a platform that predates them. */
+	variants?: PreviewVariant[] | null;
 	/** The set's shared setup as the request named it, or null; absent on a platform that predates it. */
 	setup?: unknown;
 	skippedLevels: SkippedLevel[];

@@ -60,6 +60,15 @@ export function setupLines(setup: unknown): string[] {
 	);
 }
 
-/** The parts a setup has, by name: what a variant's line shows beside its label. */
-export const setupParts = (setup: unknown): string[] =>
-	isRecord(setup) ? Object.keys(setup).map(plain) : [];
+/**
+ * The parts a variant's resolved setup holds differently from the set's, by name: what the variant itself
+ * changes, the line beside its label. A preview serves each variant's setup with the set's merged in, so a
+ * part the variant shares with the set is not one it changes.
+ */
+export function changedSetupParts(setup: unknown, shared: unknown): string[] {
+	if (!isRecord(setup)) return [];
+	const base = isRecord(shared) ? shared : {};
+	return Object.keys(setup)
+		.filter((part) => JSON.stringify(setup[part]) !== JSON.stringify(base[part]))
+		.map(plain);
+}

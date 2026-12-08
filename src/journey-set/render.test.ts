@@ -193,22 +193,44 @@ describe("a set that compares variants", () => {
 		expect(text).not.toMatch(/^ {2}Need only/m);
 	});
 
-	it("lists the variants in the preview, marking the baseline and naming what each sets up", () => {
-		const text = renderPreview({
-			...PREVIEW,
-			groups: "variants",
-			levels: [
-				{ key: "plain", label: "Without MCP", prompt: null },
-				{ key: "mcp", label: "Linear MCP", prompt: null },
-			],
-			variants: [
-				{ name: "plain", baseline: true },
-				{ name: "mcp", setup: { mcp: [{ name: "linear", url: "https://mcp.linear.app/mcp" }] } },
-			],
-		});
+	// The preview's variants as the platform serves them (captured from a live preview, 2026-12-08): keyed like
+	// their rows, each setup with the set's own merged in.
+	const shared = { script: "npm ci" };
+	const variantsPreview = {
+		...PREVIEW,
+		groups: "variants" as const,
+		levels: [
+			{ key: "plain", label: "Without MCP", prompt: null },
+			{ key: "mcp", label: "Linear MCP", prompt: null },
+		],
+		setup: shared,
+		variants: [
+			{ key: "plain", label: "Without MCP", baseline: true, agents: ["claude-code"], setup: shared },
+			{
+				key: "mcp",
+				label: "Linear MCP",
+				baseline: false,
+				agents: ["claude-code"],
+				setup: { ...shared, mcp: [{ name: "linear", url: "https://mcp.linear.app/mcp" }] },
+			},
+		],
+	};
+
+	it("lists the variants in the preview, marking the baseline and naming what each changes", () => {
+		const text = renderPreview(variantsPreview);
 		expect(text).toContain("  Variants:");
 		expect(text).toContain("    Without MCP   baseline");
+		// The shared script is the set's, not a change of either variant.
 		expect(text).toContain("    Linear MCP    mcp");
 		expect(text).not.toContain("the goal as written");
+	});
+
+	it("says a variant that changes nothing runs the set's own setup", () => {
+		const text = renderPreview({
+			...variantsPreview,
+			variants: variantsPreview.variants.map((variant) => ({ ...variant, baseline: false, setup: shared })),
+		});
+		expect(text).toContain("    Without MCP   the set's own setup");
+		expect(text).toContain("    Linear MCP    the set's own setup");
 	});
 });

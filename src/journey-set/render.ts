@@ -1,6 +1,6 @@
 import type { SetGroups } from "../api/run-spec";
 import type { SetCell, SetDocument, SetList, SetPreview } from "../api/sets";
-import { setupParts } from "../run-file/setup-summary";
+import { changedSetupParts } from "../run-file/setup-summary";
 import { plain } from "../ui/ansi";
 import { groupWordsOf } from "./groups";
 
@@ -18,10 +18,10 @@ type PreviewRow = SetPreview["levels"][number];
 const levelWords = (_preview: SetPreview, level: PreviewRow): string =>
 	level.prompt === null ? "the goal as written" : `the goal, then "${plain(level.prompt)}"`;
 
-/** What a variant changes: whether it is the baseline, and which parts of a setup it names. */
+/** What a variant changes: whether it is the baseline, and which parts of the set's setup it changes. */
 function variantWords(preview: SetPreview, row: PreviewRow): string {
-	const variant = preview.variants?.find((each) => each.name === row.key);
-	const parts = [...(variant?.baseline ? ["baseline"] : []), ...setupParts(variant?.setup)];
+	const variant = preview.variants?.find((each) => each.key === row.key);
+	const parts = [...(variant?.baseline ? ["baseline"] : []), ...changedSetupParts(variant?.setup, preview.setup)];
 	return parts.length > 0 ? parts.join(", ") : "the set's own setup";
 }
 
