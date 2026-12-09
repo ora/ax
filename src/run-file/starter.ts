@@ -21,12 +21,6 @@ setup:
   secrets:
     LINEAR_API_KEY: linear-api-key
     LINEAR_API_KEY_MCP: linear-api-key
-  # Prepared before the agent starts. Instead of run, file: ./setup.sh reads a script from beside this document.
-  script:
-    run: |
-      mkdir -p notes
-      echo "Workspace ready" > notes/README.md
-    timeout: 120
   packages:
     npm: ["@linear/sdk@58.1.0"]
   mcp:
@@ -40,6 +34,13 @@ setup:
   # repo:
   #   url: https://github.com/acme/linear-scripts
   #   ref: main
+  # A script run before the agent starts, where setup scripts are available (ax run validate says when they are not).
+  # Instead of run, file: ./setup.sh reads one from beside this document.
+  # script:
+  #   run: |
+  #     mkdir -p notes
+  #     echo "Workspace ready" > notes/README.md
+  #   timeout: 120
   # Skills: one of your Studio skills by its slug (Settings → Agent tools), or builtin:<id>.
   # skills: [issue-triage]
 `;

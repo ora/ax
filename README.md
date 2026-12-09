@@ -670,7 +670,7 @@ The first line points editors that speak the YAML language server at the schema,
 |---|---|
 | `secrets` | Maps a variable name to the name of one of your organization's secrets. Every other field names the variable; a document never holds a value. |
 | `repo` | A git repository (`url`, `ref`, and optionally `path`, `subpath`, and a `token` variable for a private one), cloned into the workspace. A set clones it once for all of its variants. |
-| `script` | A script (`run`, or `file` beside the document) run after the clone and the package installs, with its own `timeout` and the `secrets` it reads. If it fails, the run ends before the agent starts and is not counted against the agent. |
+| `script` | A script (`run`, or `file` beside the document) run after the clone and the package installs, with its own `timeout` and the `secrets` it reads. If it fails, the run ends before the agent starts and is not counted against the agent. Where ora does not run setup scripts yet, a document with one is refused, and `ax run validate` says so. |
 | `packages` | `npm` and `pip` packages at exact versions, installed onto the agent's `PATH`. |
 | `mcp` | MCP servers, each with its own `name`: a remote one by `url` (with `headers`), or a local one started from an npm `package` at an exact version. |
 | `skills` | One of your Studio skills by its slug, or `builtin:<id>`. A set takes `builtin:` skills only. |
