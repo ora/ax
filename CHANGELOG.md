@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.20.0](https://github.com/ora/ax/compare/v0.19.0...v0.20.0) (2026-12-09)
+
+
+### Features
+
+* **run:** start runs and sets from a request document ([#129](https://github.com/ora/ax/issues/129)) ([982f525](https://github.com/ora/ax/commit/982f525f943281ca911578ffd5a2a5ced3ab69b6))
+* **sets:** goal checks on a set, and the saved checks listed ([#131](https://github.com/ora/ax/issues/131)) ([2fffb3a](https://github.com/ora/ax/commit/2fffb3af7a34fae242e5bd2f1ddb746430ba6553))
+
 ## [0.19.0](https://github.com/ora/ax/compare/v0.18.0...v0.19.0) (2026-12-08)
 
 
