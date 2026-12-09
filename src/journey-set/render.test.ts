@@ -7,7 +7,7 @@ import running from "./__fixtures__/set-running.json";
 import { cellText, previewProblem, renderList, renderPreview, renderReport } from "./render";
 
 // The fixtures are the platform's real answers for one set (linear.app, 2 goals, 3 levels, 2 agents,
-// 1 repeat), captured from a local ora on 2026-11-22. Variations are explicit deltas from them.
+// 1 repeat). Variations are explicit deltas from them.
 const PREVIEW = preview as SetPreview;
 const COMPLETE = complete as SetDocument;
 const RUNNING = running as SetDocument;
@@ -169,5 +169,78 @@ describe("renderList", () => {
 		expect(renderList({ sets: [{ ...first, createdAt: "last Tuesday" }] })).toContain(
 			"last Tuesday",
 		);
+	});
+});
+
+describe("a set that compares variants", () => {
+	// Deltas from the real fixtures: the platform groups the rows by variants, and `levels` lists them.
+	const labels: Record<string, string> = {
+		need: "Without MCP",
+		brand: "Linear MCP",
+		exact: "Both MCPs",
+	};
+	const relabel = <T extends { key: string; label: string }>(level: T): T => ({
+		...level,
+		label: labels[level.key],
+	});
+
+	it("heads the report's rows Variant and labels each row from levels[].label", () => {
+		const set = { ...COMPLETE, groups: "variants" as const, levels: COMPLETE.levels.map(relabel) };
+		const text = renderReport(set);
+		expect(text).toMatch(/^ {2}Variant {2,}claude-code/m);
+		expect(text).toMatch(/^ {2}Without MCP {2,}/m);
+		// The gap line is the platform's own words, served as they are; no row is labelled by the old label.
+		expect(text).not.toMatch(/^ {2}Need only/m);
+	});
+
+	// The preview's variants as the platform serves them: keyed like their rows, each setup with the set's own
+	// merged in.
+	const shared = { script: "npm ci" };
+	const variantsPreview = {
+		...PREVIEW,
+		groups: "variants" as const,
+		levels: [
+			{ key: "plain", label: "Without MCP", prompt: null },
+			{ key: "mcp", label: "Linear MCP", prompt: null },
+		],
+		setup: shared,
+		variants: [
+			{
+				key: "plain",
+				label: "Without MCP",
+				baseline: true,
+				agents: ["claude-code"],
+				setup: shared,
+			},
+			{
+				key: "mcp",
+				label: "Linear MCP",
+				baseline: false,
+				agents: ["claude-code"],
+				setup: { ...shared, mcp: [{ name: "linear", url: "https://mcp.linear.app/mcp" }] },
+			},
+		],
+	};
+
+	it("lists the variants in the preview, marking the baseline and naming what each changes", () => {
+		const text = renderPreview(variantsPreview);
+		expect(text).toContain("  Variants:");
+		expect(text).toContain("    Without MCP   baseline");
+		// The shared script is the set's, not a change of either variant.
+		expect(text).toContain("    Linear MCP    mcp");
+		expect(text).not.toContain("the goal as written");
+	});
+
+	it("says a variant that changes nothing runs the set's own setup", () => {
+		const text = renderPreview({
+			...variantsPreview,
+			variants: variantsPreview.variants.map((variant) => ({
+				...variant,
+				baseline: false,
+				setup: shared,
+			})),
+		});
+		expect(text).toContain("    Without MCP   the set's own setup");
+		expect(text).toContain("    Linear MCP    the set's own setup");
 	});
 });

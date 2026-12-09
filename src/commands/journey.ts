@@ -1,6 +1,11 @@
 import { platformBase } from "../api/platform-origins";
 import { createSetsClient } from "../api/sets";
-import { runIsLive, type StandaloneRun } from "../api/standalone";
+import {
+	runIsLive,
+	type StandaloneEvidence,
+	type StandaloneRequest,
+	type StandaloneRun,
+} from "../api/standalone";
 import { RUNS_FEATURE } from "../auth/platform-features";
 import { type PlatformCredentials, platformCredentials } from "../auth/resolve-credential";
 import { onInterrupt } from "../journey-set/interrupt";
@@ -20,6 +25,47 @@ export interface JourneyCommandInput {
 	agent?: string;
 	model?: string;
 	json: boolean;
+	/**
+	 * The request document (`ax run -f`) this run was built from, and the body it resolved to: sent as it is,
+	 * in place of the request the fields above make, and named in the calls a result or a failure suggests,
+	 * with every goal and flag typed beside it (`typed`), so following one starts the same run.
+	 */
+	document?: { file: string; request: StandaloneRequest; typed?: TypedRun };
+}
+
+/** The goal and flags typed on the command line; beside `-f`, what overrides the document. */
+export type TypedRun = Partial<Pick<JourneyCommandInput, "intent" | "domain" | "agent" | "model">>;
+
+/** The request the typed goal and flags make: only the fields given. */
+export function standaloneRequestOf(
+	input: Pick<JourneyCommandInput, "intent" | "domain" | "agent" | "model">,
+): StandaloneRequest {
+	return {
+		goal: input.intent,
+		...(input.domain !== undefined ? { site: input.domain } : {}),
+		...(input.agent ? { agent: input.agent } : {}),
+		...(input.model ? { model: input.model } : {}),
+	};
+}
+
+/** The goal and flags typed, as the words that type them again. */
+function typedWords(typed: TypedRun): string[] {
+	return [
+		...(typed.intent ? [typed.intent] : []),
+		...(typed.domain ? ["--domain", typed.domain] : []),
+		...(typed.agent ? [typed.model ? "--harness" : "--agent", typed.agent] : []),
+		...(typed.model ? ["--model", typed.model] : []),
+	];
+}
+
+/**
+ * The same run again: the document it came from with every goal and flag typed beside it, or the goal and
+ * flags typed. Following it starts the run this one was, never one the document alone would make.
+ */
+export function sameRun(input: JourneyCommandInput): string[] {
+	if (input.document)
+		return ["run", "-f", input.document.file, ...typedWords(input.document.typed ?? {})];
+	return ["run", ...typedWords(input)];
 }
 
 /** A caller reading JSON keeps reading JSON on the next call. */
@@ -33,8 +79,9 @@ function resultNext(input: JourneyCommandInput): NextStep {
 			why: "the readiness audit: which checks explain what the agent hit",
 		};
 	}
+	// No site, so none was typed: the same run, with one named.
 	return {
-		call: axCall(["run", input.intent, "--domain", placeholder("domain"), ...jsonWords(input)]),
+		call: axCall([...sameRun(input), "--domain", placeholder("domain"), ...jsonWords(input)]),
 		why: "name the site so the run can be traced back to it",
 	};
 }
@@ -47,14 +94,7 @@ function launchFailure(input: JourneyCommandInput, cause: unknown): CommandError
 	if (isRunLimitError(cause)) {
 		return { code: "LIMIT_EXCEEDED", message: cause.message, next: workspaceUsageStep() };
 	}
-	const retry = axCall([
-		"run",
-		input.intent,
-		...(input.domain ? ["--domain", input.domain] : []),
-		...(input.agent ? [input.model ? "--harness" : "--agent", input.agent] : []),
-		...(input.model ? ["--model", input.model] : []),
-		...jsonWords(input),
-	]);
+	const retry = axCall([...sameRun(input), ...jsonWords(input)]);
 	return (
 		credentialFailure(cause, { retry }) ?? {
 			code: "PLATFORM_ERROR",
@@ -89,12 +129,7 @@ export async function journeyCommand(
 	const interrupt = onInterrupt();
 	try {
 		const client = defaultRunClient(interrupt.signal, deps.credentials);
-		const receipt = await client.createRun({
-			goal: input.intent,
-			...(input.domain !== undefined ? { site: input.domain } : {}),
-			...(input.agent ? { agent: input.agent } : {}),
-			...(input.model ? { model: input.model } : {}),
-		});
+		const receipt = await client.createRun(input.document?.request ?? standaloneRequestOf(input));
 		if (typeof receipt?.runId !== "string" || !receipt.runId.trim())
 			throw new Error("The launch response did not include a run ID.");
 		created = receipt;
@@ -140,7 +175,15 @@ function runViewStep(runId: string, json: boolean): NextStep {
 	};
 }
 
-export async function viewRun(runId: string, json: boolean, waitMinutes?: number): Promise<number> {
+/** How `ax run view` prints the run it read: as its journey (`printRun`), or as a request document (`--spec`). */
+export type RunPrinter = (evidence: StandaloneEvidence, json: boolean) => void;
+
+export async function viewRun(
+	runId: string,
+	json: boolean,
+	waitMinutes?: number,
+	print: RunPrinter = printRun,
+): Promise<number> {
 	const interrupt = onInterrupt();
 	try {
 		const client = defaultRunClient(interrupt.signal);
@@ -149,7 +192,7 @@ export async function viewRun(runId: string, json: boolean, waitMinutes?: number
 			waitMinutes !== undefined && runIsLive(run)
 				? await watchRun(client, run, { json, waitMinutes, interrupt: interrupt.signal })
 				: run;
-		printRun(evidence, json);
+		print(evidence, json);
 		return waitMinutes === undefined ? 0 : runExitCode(evidence);
 	} catch (cause) {
 		if (interrupt.signal.aborted) return INTERRUPTED;

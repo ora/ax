@@ -1,7 +1,7 @@
 import { createInterface } from "node:readline";
 import { PlatformApiError } from "../api/platform-error";
 import { platformBase } from "../api/platform-origins";
-import { createSetsClient, type SetDocument, type SetsClient } from "../api/sets";
+import { createSetsClient, type SetDocument, type SetRequest, type SetsClient } from "../api/sets";
 import { KeyRejectedError } from "../auth/errors";
 import { RUNS_FEATURE } from "../auth/platform-features";
 import { type PlatformCredentials, platformCredentials } from "../auth/resolve-credential";
@@ -87,6 +87,8 @@ type LaunchAnswer = "confirmed" | "declined" | "interrupted" | "no-terminal";
 export interface SetRunInput extends Seams {
 	goals: readonly string[];
 	flags: SetFlags;
+	/** The request document (`-f`) and the body it resolved to: sent in place of the one goals and flags make. */
+	document?: { file: string; request: SetRequest };
 	yes: boolean;
 	wait?: string;
 	/** Show each change as the platform reports it (its live stream), not only the state line. */
@@ -216,19 +218,26 @@ function report(
 
 export async function journeySetRun(input: SetRunInput): Promise<number> {
 	const { json } = input;
-	const usage: NextStep = {
-		call: axCall([
-			"run",
-			"set",
-			"create",
-			placeholder("goal"),
-			"--domain",
-			placeholder("site"),
-			"--levels",
-		]),
-		why: "a set of journeys",
-	};
-	const built = setRequestOf(input.goals, input.flags);
+	const usage: NextStep = input.document
+		? {
+				call: axCall(["run", "set", "create", "-f", input.document.file]),
+				why: "after correcting the document",
+			}
+		: {
+				call: axCall([
+					"run",
+					"set",
+					"create",
+					placeholder("goal"),
+					"--domain",
+					placeholder("site"),
+					"--levels",
+				]),
+				why: "a set of journeys",
+			};
+	const built = input.document
+		? { request: input.document.request }
+		: setRequestOf(input.goals, input.flags);
 	if ("problem" in built)
 		return fail({ code: "INVALID_SET", message: built.problem, next: usage }, EXIT.USAGE, json);
 	const waitMinutes = waitMinutesOf(input.wait);

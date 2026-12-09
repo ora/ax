@@ -44,15 +44,25 @@ export function isSearchStep(step: JourneyStep): boolean {
 	return /search/i.test(`${step.tool ?? ""} ${step.action ?? ""}`);
 }
 
-// ⚠ Icon set is fixed on purpose: 🔍 🌐 📄 have .length === 2 AND occupy two
+// ⚠ Icon set is fixed on purpose: 🔍 🌐 📄 🔧 have .length === 2 AND occupy two
 // columns, while ◆ is 1/1 — so plain .length still equals display width and
 // the box borders line up. Vet any new icon against both properties.
-function iconFor(step: JourneyStep): string {
+//
+// A step with no URL is not a page the agent visited: a run with a setup reads
+// files, runs commands and calls MCP tools. Its box names the tool instead of
+// a host, and a tool with no web or read hint gets the wrench, not the globe.
+function iconFor(step: JourneyStep, onTheWeb: boolean): string {
 	if (isSearchStep(step)) return "🔍";
 	const hint = `${step.tool ?? ""} ${step.action ?? ""}`.toLowerCase();
 	if (/fetch|http|get/.test(hint)) return "🌐";
 	if (/read|open|view/.test(hint)) return "📄";
-	return "🌐";
+	return onTheWeb ? "🌐" : "🔧";
+}
+
+/** What a box says: the page's host and path, else the tool's name. */
+function actionLabel(step: JourneyStep, host?: string, path?: string): string {
+	if (host) return `${host}${path ?? ""}`;
+	return step.tool?.trim() || "?";
 }
 
 function nodeFor(step: JourneyStep, labelCap: number): GraphNode {
@@ -89,8 +99,8 @@ function nodeFor(step: JourneyStep, labelCap: number): GraphNode {
 	return {
 		id: step.id,
 		kind: "fetch",
-		icon: iconFor(step),
-		label: squeeze(`${host ?? "?"}${path ?? ""}`, labelCap),
+		icon: iconFor(step, host !== undefined),
+		label: squeeze(actionLabel(step, host, path), labelCap),
 		meta,
 		tone: bounced ? "redirect" : failed ? "error" : "ok",
 		notes: [],

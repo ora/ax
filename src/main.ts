@@ -3,7 +3,7 @@ import pc from "picocolors";
 import pkg from "../package.json";
 import { platformBase } from "./api/platform-origins";
 import { resolveBase } from "./api/skills";
-import { RUNS_FEATURE, scopeList, TUNNEL_FEATURE } from "./auth/platform-features";
+import { RUNS_FEATURE, SECRETS_FEATURE, scopeList, TUNNEL_FEATURE } from "./auth/platform-features";
 import { withCliUsage } from "./cli-usage";
 import { auditCommand } from "./commands/audit";
 import { deepJourneyCommand } from "./commands/deep-journey";
@@ -12,6 +12,7 @@ import { journey, journeyUsage, noStreamFlag, run, runUsage } from "./commands/j
 import { learnCommand } from "./commands/learn";
 import { loginCommand } from "./commands/login";
 import { logoutCommand } from "./commands/logout";
+import { secrets, secretsUsage } from "./commands/secrets-cli";
 import { skillCommand } from "./commands/skill";
 import { webmcpAuditCommand } from "./commands/webmcp-audit";
 import { whoamiCommand } from "./commands/whoami";
@@ -298,7 +299,7 @@ const login = defineCommand({
 	meta: {
 		name: "login",
 		description:
-			"Sign in through your browser for Agent Front management, runs, sets and audit --tunnel ora (exit codes: 0 signed in, 2 address refused, 3 sign-in failed)",
+			"Sign in through your browser for Agent Front management, runs, sets, secrets and audit --tunnel ora (exit codes: 0 signed in, 2 address refused, 3 sign-in failed)",
 	},
 	args: {
 		"no-browser": {
@@ -426,6 +427,10 @@ const COMMAND_HELP = new Map<unknown, CommandHelp>([
 	],
 	[run, { talksTo: oraPlatform, usage: runUsage, usageNext: { call: "ax run --help" } }],
 	[
+		secrets,
+		{ talksTo: oraPlatform, usage: secretsUsage, usageNext: { call: "ax secrets --help" } },
+	],
+	[
 		generateFiles,
 		{
 			talksTo: oraSite,
@@ -469,13 +474,15 @@ function helpScreen(): string {
 		`    journey ${d("--domain <d>")} ${d("Send a real agent at a site on one of ora's curated tasks, drawn live; free, no key")}`,
 		`    run ${d("<goal>")}      ${d("Run a goal on Ora's front (ax login or ORA_API_KEY)")}`,
 		`    run set create ${d("<goal>... --levels")} ${d("A set of journeys: goals × agents × levels of help, run, graded and counted by ora (needs ax login)")}`,
-		`    run view ${d("<run-id>")}  ${d("Open a standalone run")}`,
+		`    run view ${d("<run-id>")}  ${d("Open a standalone run (--spec: as the document that starts it again)")}`,
+		`    run validate${d("|")}init${d("|")}schema ${d("Check a request document with ora, write a starter one, print its JSON Schema")}`,
 		`    run set list${d("|")}view${d("|")}cancel ${d("List your sets, follow one live (--watch), or stop one")}`,
+		`    secrets list${d("|")}create${d("|")}delete ${d("Your organization's named secrets, which run documents name in setup.secrets")}`,
 		`    front                ${d("Manage Agent Front (ax login or ORA_API_KEY)")}`,
 		`    skill ${d("[name]")}        ${d("List, print, or install ora's agent skills")}`,
 		`    generate-files ${d("<domain>")} ${d("Draft a domain's agent files: ARD catalog, poppy.json, llms.txt, robots.txt edit, …")}`,
 		`    learn                ${d("Print the ax workflow from ora's skill")}`,
-		`    login                ${d("Sign in through your browser for Agent Front, runs, sets and --tunnel ora")}`,
+		`    login                ${d("Sign in through your browser for Agent Front, runs, sets, secrets and --tunnel ora")}`,
 		`    whoami               ${d("Show the account ax uses on Ora's front")}`,
 		`    logout               ${d("End that sign-in")}`,
 		"",
@@ -483,7 +490,7 @@ function helpScreen(): string {
 		`    ${oraSite()}`,
 		`      ${d("audit, webmcp-audit, journey, generate-files, skill, learn")}`,
 		`    ${oraPlatform()}`,
-		`      ${d("front, run, audit --tunnel ora, login, whoami, logout")}`,
+		`      ${d("front, run, secrets, audit --tunnel ora, login, whoami, logout")}`,
 		"",
 		`  ${d("Examples:")}`,
 		`    ${g} ${NAME} audit https://docs.example.com`,
@@ -495,6 +502,7 @@ function helpScreen(): string {
 		`    ${g} ${NAME} run "Find the API docs and how to authenticate" --domain stripe.com`,
 		`    ${g} ${NAME} run set create "Find how to create an issue from the API" --domain linear.app --agents claude-code,codex --levels --watch   ${d("# a set of journeys")}`,
 		`    ${g} ${NAME} run set list   ${d("# your organization's sets; then run set view <id>, run set cancel <id>")}`,
+		`    ${g} printf %s "$LINEAR_API_KEY" | ${NAME} secrets create linear-api-key   ${d("# then name it in setup.secrets")}`,
 		`    ${g} ${NAME} front sites create acme.com`,
 		`    ${g} ${NAME} front connect acme.com --method nextjs`,
 		`    ${g} ${NAME} generate-files example.com --out public`,
@@ -550,6 +558,8 @@ function helpScreen(): string {
 		`  ${d("run options (Ora's front):")}`,
 		`    --domain <d>     ${d("Site the agent works on (e.g. stripe.com)")}`,
 		`    --agent <id>     ${d("One agent as harness or harness/model (omit for your plan default)")}`,
+		`    -f <file|->      ${d("A request document, YAML or JSON (- reads stdin): goal, site, agent, params, setup; flags override it")}`,
+		`    --print-body     ${d("Print the request body (file references resolved) and send nothing")}`,
 		`    --json           ${d("Output as JSON")}`,
 		`    ${d("requires ax login (a browser sign-in), or ORA_API_KEY (see .env.example)")}`,
 		"",
@@ -562,6 +572,8 @@ function helpScreen(): string {
 		`    --docs <url>     ${d("The documentation URL: adds the docs level; turns levels on")}`,
 		`    --exact <url>    ${d("The page the agent starts at: adds the exact level; turns levels on")}`,
 		`    --repeat <n>     ${d("Runs per goal, level and agent, 1 to 10 (default 1)")}`,
+		`    -f <file|->      ${d("A set document, YAML or JSON: goals, agents, setup, variants, ...; flags and goals typed override it")}`,
+		`    --print-body     ${d("Print the request body (file references resolved) and send nothing")}`,
 		`    --yes            ${d("Launch without asking (needed where there is no terminal to ask on)")}`,
 		`    --wait <minutes> ${d("Minutes to watch before stopping (default 60); the runs go on either way")}`,
 		`    --watch          ${d("Follow the set live over ora's stream, printing what moves as it moves")}`,
@@ -570,8 +582,19 @@ function helpScreen(): string {
 		`    run set list ${d("[--json]")}    ${d("Your organization's sets, newest first")}`,
 		`    run set agents ${d("[--json]")}  ${d("Agents available for sets")}`,
 		`    run set cancel ${d("<id> [--json]")}  ${d("Stop the runs still going; finished runs keep their results")}`,
+		`    run validate ${d("-f <file> [--set] [--json]")}  ${d("ora checks a run or set document, starts nothing (exit 0 accepted · 2 refused · 3 API failure)")}`,
+		`    run init ${d("[path] [--set]")}  ${d("Write a commented starter run.yaml (or set.yaml); never overwrites a file")}`,
+		`    run schema ${d("[--set]")}       ${d("Print the request document's JSON Schema, as ora serves it")}`,
 		`    ${d(`a set takes 1 to 5 goals, 1 to 4 agents, 1 to 10 repeats and at most 200 runs; needs ax login, or ORA_API_KEY: ${scopeList(RUNS_FEATURE)}`)}`,
 		`    ${d("exit codes: 0 a report printed, or the question was declined · 2 usage or a refusal before launch · 3 the API failed · 130 Ctrl-C")}`,
+		"",
+		`  ${d("secrets (Ora's front):")}`,
+		`    secrets list ${d("[--json]")}           ${d("Your organization's secrets by name, with the date each was created")}`,
+		`    secrets create ${d("<name> [--json]")}  ${d("Store a secret: its value from a hidden prompt, or piped in on stdin, never the command line")}`,
+		`    secrets delete ${d("<name> [--json]")}  ${d("Delete the secret with that name")}`,
+		`    ${d("a run or set document names one under setup.secrets (ENV: <name>); its value is never shown again")}`,
+		`    ${d(`needs ax login, or ORA_API_KEY: ${scopeList(SECRETS_FEATURE)}; Studio creates them too, under Settings → Secrets`)}`,
+		`    ${d("exit codes: 0 done · 2 usage, or ora refused (a name taken, reserved or invalid, no such name, a rejected key) · 3 the API failed · 130 Ctrl-C")}`,
 		"",
 		...workflowLines(),
 	].join("\n");
@@ -590,6 +613,7 @@ const root = defineCommand({
 		"deep-journey": deepJourney,
 		journey,
 		run,
+		secrets,
 		skill,
 		"generate-files": generateFiles,
 		learn,

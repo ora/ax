@@ -138,6 +138,17 @@ describe("createSetsClient", () => {
 		expect(requests[1].body).toEqual(requests[0].body);
 	});
 
+	it("keeps Studio's scope refusal of a run preview, which has no legacy URL to fall back to", async () => {
+		const { client, requests } = clientOver([
+			{ status: 403, body: { code: "INSUFFICIENT_SCOPE", details: { missing: ["runs:write"] } } },
+			{ status: 404, body: { code: "NOT_FOUND" } },
+		]);
+		await expect(client.previewRun({ goal: "Find pricing" })).rejects.toMatchObject({
+			status: 403,
+		});
+		expect(requests.map((r) => r.url.slice(BASE.length))).toEqual(["/studio/v1/runs/preview"]);
+	});
+
 	it.each([403, 502])("does not retry an ambiguous create after %i", async (status) => {
 		const { client, requests } = clientOver([{ status, body: { code: "UPSTREAM_FAILURE" } }]);
 		await expect(client.createRun({ goal: "Find pricing" })).rejects.toMatchObject({ status });
@@ -288,7 +299,7 @@ describe("createSetsClient", () => {
 	});
 
 	it("a refusal for a missing scope is worded by the credential, naming the scope the platform listed", async () => {
-		// The body a read-only key got for a preview on a local ora, 2026-11-22: it has no sentence.
+		// The body a read-only key gets for a preview: it has no sentence.
 		const body = {
 			error: "Forbidden",
 			code: "INSUFFICIENT_SCOPE",

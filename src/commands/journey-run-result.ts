@@ -1,6 +1,7 @@
 import pc from "picocolors";
-import { runIsLive, type StandaloneEvidence } from "../api/standalone";
+import { runIsLive, type StandaloneEvidence, type TranscriptEntry } from "../api/standalone";
 import { plain, stdoutWidth } from "../ui/ansi";
+import { answerRows } from "../ui/answer-text";
 import { buildJourneyTree, drawJourneyTree, journeySummary } from "../ui/graph";
 
 const wide = () => stdoutWidth(60, 120);
@@ -30,6 +31,32 @@ function outcomeLines(run: StandaloneEvidence): string[] {
 	];
 }
 
+/**
+ * What the agent answered: the transcript's last assistant message that is not reasoning. The graph shows
+ * reasoning one line at a time; the answer is what the run was for, so it is printed whole, its Markdown drawn.
+ */
+export function finalAnswer(
+	transcript: readonly TranscriptEntry[] | undefined,
+): string | undefined {
+	for (let at = (transcript?.length ?? 0) - 1; at >= 0; at--) {
+		const entry = transcript?.[at];
+		if (entry?.role !== "assistant" || entry.kind === "reasoning") continue;
+		const text = entry.text?.trim();
+		if (text) return text;
+	}
+	return undefined;
+}
+
+function answerLines(run: StandaloneEvidence): string[] {
+	const answer = finalAnswer(run.transcript);
+	if (!answer) return [];
+	return [
+		"",
+		`  ${pc.bold("Answer")}`,
+		...answerRows(answer).map((row) => (row.trim() ? `    ${row}` : "")),
+	];
+}
+
 export function printRun(evidence: StandaloneEvidence, json: boolean): void {
 	if (json) {
 		process.stdout.write(`${JSON.stringify(evidence, null, 2)}\n`);
@@ -41,6 +68,6 @@ export function printRun(evidence: StandaloneEvidence, json: boolean): void {
 	for (const row of drawJourneyTree(buildJourneyTree(steps, evidence.goal, true)))
 		console.log(`  ${row}`);
 	if (live) console.log(`  ${evidence.state}`);
-	else for (const row of outcomeLines(evidence)) console.log(row);
+	else for (const row of [...answerLines(evidence), ...outcomeLines(evidence)]) console.log(row);
 	if (evidence.reportUrl) console.log(`  Report: ${plain(evidence.reportUrl)}`);
 }

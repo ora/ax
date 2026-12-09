@@ -2,6 +2,7 @@ import picocolors from "picocolors";
 import type { SetBreakdown, SetDocument, SetGap } from "../api/sets";
 import { plain } from "../ui/ansi";
 import { rowLabelsOf } from "./agent-labels";
+import { groupWordsOf } from "./groups";
 import { lineOf, pad, type Segment } from "./segments";
 
 /** Colors this module applies when the caller asks for them (picocolors' own switch follows stdout, not the caller). */
@@ -32,7 +33,7 @@ function stepWords(set: SetDocument, to: string): string {
 	if (to === "brand") return `naming ${plain(set.brand ?? set.site)} got agents to your site`;
 	if (to === "docs") return "linking the docs got agents to your site";
 	if (to === "exact") return "the exact page got agents through";
-	return "this level got more agents through";
+	return `this ${groupWordsOf(set).one} got more agents through`;
 }
 
 /** Beside a level: what the platform's comparison with the level before it found. */
@@ -101,8 +102,9 @@ function dropOffLines(
 	});
 	if (set.gaps.some((gap) => gap.earlySignal)) {
 		const graded = new Set(breakdown.levels.map((level) => level.graded));
+		const one = groupWordsOf(set).one;
 		const runs =
-			graded.size === 1 ? `${[...graded][0]} runs a level` : "too few runs a level to decide";
+			graded.size === 1 ? `${[...graded][0]} runs a ${one}` : `too few runs a ${one} to decide`;
 		lines.push(
 			line([
 				{
@@ -247,7 +249,7 @@ function agentLine(
 	return line([
 		...heading("Agents"),
 		...each,
-		{ text: "   · the same goals, levels and repeats", tint: pc.dim },
+		{ text: `   · the same goals, ${groupWordsOf(set).many} and repeats`, tint: pc.dim },
 	]);
 }
 
