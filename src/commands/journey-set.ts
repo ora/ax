@@ -6,6 +6,7 @@ import { KeyRejectedError } from "../auth/errors";
 import { RUNS_FEATURE } from "../auth/platform-features";
 import { type PlatformCredentials, platformCredentials } from "../auth/resolve-credential";
 import { type SetFlags, setRequestOf, wholeNumber } from "../journey-set/args";
+import { checkVerdictLines, renderSavedChecks } from "../journey-set/check-lines";
 import { type EndViewOptions, endNextWhy, endViewLines } from "../journey-set/end-view";
 import { type FollowEnd, followSet } from "../journey-set/follow-set";
 import { onInterrupt } from "../journey-set/interrupt";
@@ -205,7 +206,7 @@ function report(
 	// what the closing lines said, with more, so they are not printed again.
 	const closing = !json && cellsShown && endView ? endViewLines(set, endView) : [];
 	if (json) process.stdout.write(`${JSON.stringify(set, null, 2)}\n`);
-	else if (closing.length > 0) console.log(closing.join("\n"));
+	else if (closing.length > 0) console.log([...closing, ...checkVerdictLines(set)].join("\n"));
 	else console.log(renderReport(set, { cells: !cellsShown }));
 	const aim = closing.length > 0 ? endNextWhy(set) : undefined;
 	const next: NextStep =
@@ -443,6 +444,30 @@ export async function journeySetList(
 		// A credential's failure gets its own line from failedCall; any other refusal says its own fix, so the way on is the list again.
 		return failedCall(error, json, {
 			call: axCall(["run", "set", "list", ...(json ? ["--json"] : [])]),
+			why: "once that is fixed",
+		});
+	}
+}
+
+export async function journeySetChecks(
+	input: { json: boolean } & Pick<Seams, "client" | "credentials">,
+): Promise<number> {
+	const { json } = input;
+	try {
+		const saved = await clientOf(input).checks();
+		if (json) process.stdout.write(`${JSON.stringify(saved, null, 2)}\n`);
+		else console.log(renderSavedChecks(saved));
+		printNext(
+			{
+				call: `${axCall(["run", "set", "create", placeholder("goal"), "--domain", placeholder("site")])} --check "1:<name>"`,
+				why: "use a saved check on a goal",
+			},
+			{ stderr: json },
+		);
+		return EXIT.OK;
+	} catch (error) {
+		return failedCall(error, json, {
+			call: axCall(["run", "set", "checks", ...(json ? ["--json"] : [])]),
 			why: "once that is fixed",
 		});
 	}

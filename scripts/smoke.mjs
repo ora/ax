@@ -297,6 +297,42 @@ try {
 		},
 	);
 
+	check("run set checks lists the saved checks, and --json is the served document", () => {
+		const run = axSet(["run", "set", "checks"]);
+		if (run.status !== 0) throw new Error(`exit ${run.status}: ${run.stderr}`);
+		if (!run.stdout.includes("3f2c9a1e-7b4d-4e21-9c0a-5d8f1e2b6a73"))
+			throw new Error("the saved check's id is not listed");
+		const json = axSet(["run", "set", "checks", "--json"]);
+		if (JSON.parse(json.stdout).checks?.[0]?.name !== "cites-source")
+			throw new Error("--json is not the served document");
+	});
+
+	check(
+		"run set create --check: the preview shows the checks; an unknown saved check is refused (exit 2)",
+		() => {
+			const base = ["run", "set", "create", "Find the worst", "--domain", "linear.app"];
+			const shown = axSet([
+				...base,
+				"--check",
+				"1:lowest-entry=Names the lowest entry",
+				"--check",
+				"1:cites-source",
+			]);
+			if (shown.status !== 2) throw new Error(`exit ${shown.status}, want 2 (no --yes)`);
+			if (!shown.stderr.includes("Check (new): lowest-entry"))
+				throw new Error("the new check is not in the preview");
+			if (!shown.stderr.includes("Check (saved): cites-source"))
+				throw new Error("the saved check is not in the preview");
+			const unknown = axSet([...base, "--check", "1:nope", "--yes"]);
+			if (unknown.status !== 2) throw new Error(`exit ${unknown.status}, want 2`);
+			if (!unknown.stderr.includes('No saved check named "nope"'))
+				throw new Error("the refusal is not shown verbatim");
+			const bad = axSet([...base, "--check", "7:x"]);
+			if (bad.status !== 2 || !bad.stderr.includes("numbered 1 to 1"))
+				throw new Error("a bad goal number is not a usage error");
+		},
+	);
+
 	check("run set list prints each set and the next call", () => {
 		const run = axSet(["run", "set", "list"]);
 		if (run.status !== 0) throw new Error(`exit ${run.status}: ${run.stderr}`);

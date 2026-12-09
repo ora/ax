@@ -457,11 +457,13 @@ A set runs each goal on every selected agent. `--domain` is required and identif
 ```
 ax run set create "<goal>" ["<goal>" ...] --domain <site> [--agents <harness[/model]>,...]
                   [--levels] [--brand <b>] [--docs <url>] [--exact <url>] [--repeat N]
+                  [--check "<goal number>:<name>[=<instructions>]" ...]
                   [--yes] [--watch] [--wait <minutes>] [--print-body] [--json]
 ax run set create -f <set.yaml|-> ["<goal>" ...] [the same flags]
 ax run set view <id> [--watch] [--wait <minutes>] [--json]
 ax run set list [--json]
 ax run set agents [--json]
+ax run set checks [--json]
 ax run set cancel <id> [--json]
 ```
 
@@ -491,6 +493,22 @@ With `--levels`, each goal is run several times, each time telling the agent a l
 Where the agents start succeeding tells you which layer to fix. Agents that fail at *Need only* and succeed once the brand is named or the docs are linked did not find you: a **Discovery** gap. Agents that still fail until they are handed the exact page found you and could not get the answer out of your site: an **Access and Usability** gap.
 
 A run counts as satisfied when a panel of judge models finds all three of: the answer is specific and usable, it is about your product, and it is supported by a page on your site that the agent opened during the run.
+
+#### Goal checks
+
+A goal can carry up to 5 checks of your own: one-line statements a judge panel grades each run against, beyond the standard grade. `--check` is repeatable; the number before the first `:` is the goal's position among the goals you typed (from 1).
+
+```sh
+# a new check: name=instructions (split on the first "=")
+ax run set create "Find the worst in the leaderboard on ora.ai" --domain ora.ai \
+  --check "1:lowest-entry=Names the lowest-scoring site on ora.ai/leaderboard, not an entry from the homepage preview"
+# a check you saved earlier, by name or by id
+ax run set create "Find the worst in the leaderboard on ora.ai" --domain ora.ai --agents codex --check "1:lowest-entry"
+ax run set create "Find the worst in the leaderboard on ora.ai" --domain ora.ai --check "1:3f2c9a1e-7b4d-4e21-9c0a-5d8f1e2b6a73"
+ax run set checks          # the checks your organization has saved: name, id, instructions
+```
+
+A name is at most 80 characters, on one line, with no comma; instructions are at most 300. The preview lists each goal's checks as `new` (saved when you launch) or `saved`, and the report lists each graded run's verdict on each check with the judges' reason. A goal with no `--check` is sent exactly as before. ora checks the names and limits: a refusal (an unknown or duplicate check, a name already saved with other instructions) is printed as ora worded it and exits `2` before anything launches. `ax run set checks` needs the same sign-in or key as the other set commands (`ax.sets:read`); `--json` prints ora's answer as served.
 
 #### Preview, then launch
 
@@ -608,10 +626,12 @@ Off a terminal (CI, a pipe, a file) `--watch` prints a line each time something 
 | `--yes` | Launch without asking |
 | `--wait <minutes>` | How long to watch (default 60). When it runs out ax prints the set as it stands and exits `0` |
 | `--watch` | Follow the set over ora's live stream: on a terminal a live panel (see *Watching live*), elsewhere a line each time the state or a level and agent's runs move. Without it ax reads the set every few seconds and prints the state. If the stream is not available ax says so and reads instead |
+| `--check <spec>` | A check judging one goal, repeatable (see *Goal checks*): `<goal number>:<name>=<instructions>` is new, `<goal number>:<name>` or `<goal number>:<id>` is one you saved |
 | `--json` | The set exactly as the API returned it, on stdout; the preview and progress stay on stderr |
 | `ax run set view <id>` | Print a set by ID. Add `--wait` to follow it until it finishes |
 | `ax run set list` | Your organization's sets, newest first |
 | `ax run set agents` | The agents your plan offers, including the default |
+| `ax run set checks` | The goal checks your organization has saved |
 | `ax run set cancel <id>` | Stop the runs still going. Runs that already finished keep their results; the set then reads `stopped`, and a cell whose runs were stopped reads `no grade`. A set with no run still going is left as it is: ax prints what ora says about it and exits `0` |
 
 Runs continue on Ora's front after you stop watching. Ctrl-C stops watching, prints the set as it stands and exits `130`; `ax run set view <id>` picks it up again.

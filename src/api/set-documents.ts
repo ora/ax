@@ -4,10 +4,54 @@ import type { AgentCapabilities, AgentSelection, SetGroups, Setup, Variant } fro
 // (the Studio v1 run-set contract): the request, the preview, the set and its report, the list, the
 // agents. Every number in them is the platform's (ax invariants 1 and 18).
 
+/**
+ * One check on a goal, as it is typed: a new one (`name` and `instructions`), or a saved one by `name` or by `id`.
+ * The platform decides which of the three it is and whether it is allowed.
+ */
+export type CheckRef = { name: string; instructions: string } | { name: string } | { id: string };
+
+/** A goal as the platform takes it: its text alone, or its text with the checks that judge it. */
+export type SetGoalInput = string | { text: string; checks: CheckRef[] };
+
+/** A check a preview lists on a goal: `new` would be saved on launch, `saved` is one the organization already has. */
+export interface PreviewCheck {
+	id: string | null;
+	name: string;
+	instructions: string;
+	status: "new" | "saved";
+}
+
+/** A check the organization has saved: `GET /studio/v1/sets/checks` lists them. */
+export interface SavedCheck {
+	id: string;
+	name: string;
+	instructions: string;
+}
+
+export interface SavedChecks {
+	checks: SavedCheck[];
+}
+
+/** One graded run's verdict on each check of its goal, as the platform served it. */
+export interface CheckVerdict {
+	run: string;
+	goal: number;
+	level: string;
+	agent: string;
+	attempt: number;
+	checks: {
+		id: string;
+		name: string;
+		passed: boolean;
+		reason: string;
+		votes: { passed: number; judges: number };
+	}[];
+}
+
 /** A set as the caller asks for it: the request body of preview and create. */
 export interface SetRequest {
 	site: string;
-	goals: string[];
+	goals: SetGoalInput[];
 	agents?: AgentSelection[];
 	levels?: boolean;
 	brand?: string;
@@ -41,7 +85,13 @@ export interface PreviewVariant {
 export interface SetPreview {
 	site: string;
 	brand: string | null;
-	goals: { index: number; text: string; levels: string[] }[];
+	goals: {
+		index: number;
+		text: string;
+		levels: string[];
+		/** Absent on a platform that predates goal checks. */
+		checks?: PreviewCheck[];
+	}[];
 	/** What `levels` lists: levels of help, or (for "variants") the variants, keyed by name. Absent before variants. */
 	groups?: SetGroups;
 	levels: { key: string; label: string; prompt: string | null }[];
@@ -123,7 +173,13 @@ export interface SetDocument {
 	state: "preparing" | "running" | "grading" | "complete" | "stopped" | "failed";
 	complete: boolean;
 	error: string | null;
-	goals: { index: number; text: string; levels: string[] }[];
+	goals: {
+		index: number;
+		text: string;
+		levels: string[];
+		/** Absent on a platform that predates goal checks. */
+		checks?: SavedCheck[];
+	}[];
 	/** What `levels` lists: levels of help, or (for "variants") the variants, keyed by name. Absent before variants. */
 	groups?: SetGroups;
 	levels: { key: string; label: string }[];
@@ -135,6 +191,8 @@ export interface SetDocument {
 	gaps: SetGap[];
 	notes: string[];
 	next: { command: "view" | "audit"; line: string };
+	/** Each graded run's verdict on its goal's checks; absent on a platform that predates goal checks. */
+	checkVerdicts?: CheckVerdict[];
 	/** A complete set read closely; null until the set is complete, absent on a platform that predates it. */
 	breakdown?: SetBreakdown | null;
 	/** Where a person opens the set on ora; absent on a platform that predates it. */

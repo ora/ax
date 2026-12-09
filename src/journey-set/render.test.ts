@@ -4,6 +4,12 @@ import list from "./__fixtures__/list.json";
 import preview from "./__fixtures__/preview.json";
 import complete from "./__fixtures__/set-complete.json";
 import running from "./__fixtures__/set-running.json";
+import {
+	COMPLETE_WITH_CHECKS,
+	PREVIEW_WITH_CHECKS,
+	SAVED_CHECKS,
+} from "./__fixtures__/with-checks";
+import { renderSavedChecks } from "./check-lines";
 import { cellText, previewProblem, renderList, renderPreview, renderReport } from "./render";
 
 // The fixtures are the platform's real answers for one set (linear.app, 2 goals, 3 levels, 2 agents,
@@ -242,5 +248,47 @@ describe("a set that compares variants", () => {
 		});
 		expect(text).toContain("    Without MCP   the set's own setup");
 		expect(text).toContain("    Linear MCP    the set's own setup");
+	});
+});
+
+describe("goal checks", () => {
+	it("the preview lists each check under its goal, new or saved, and a goal without any shows none", () => {
+		const text = renderPreview(PREVIEW_WITH_CHECKS);
+		expect(text).toContain(
+			"    Check (new): lowest-entry: Names the lowest-scoring site on the leaderboard, not an entry from the preview",
+		);
+		expect(text).toContain("    Check (saved): cites-source: Links the page the answer came from");
+		expect(renderPreview(PREVIEW)).not.toContain("Check (");
+		expect(text.indexOf("Check (new)")).toBeLessThan(text.indexOf("Goal 2:"));
+	});
+
+	it("the report lists each run's verdict on each check with the platform's reason and votes", () => {
+		const text = renderReport(COMPLETE_WITH_CHECKS);
+		expect(text).toContain("Goal 1 checks");
+		expect(text).toContain("Brand named");
+		expect(text).toContain(
+			"passed  lowest-entry (3 of 3 judges): It named the lowest entry from the full leaderboard.",
+		);
+		expect(text).toContain("did not pass  cites-source (1 of 3 judges): No source link was given.");
+		expect(text).not.toContain("Goal 2 checks");
+	});
+
+	it("says no run has been judged yet when the platform served no verdicts, and prints nothing for a set without checks", () => {
+		const { checkVerdicts: _, ...served } = COMPLETE_WITH_CHECKS;
+		expect(renderReport(served)).toContain("No run has been judged on these yet.");
+		expect(renderReport(COMPLETE)).not.toContain("checks");
+	});
+
+	it("repeats are told apart by their attempt, and a single repeat is not", () => {
+		expect(renderReport({ ...COMPLETE_WITH_CHECKS, repeat: 3 })).toContain("· run 1");
+		expect(renderReport({ ...COMPLETE_WITH_CHECKS, repeat: 1 })).not.toContain("· run 1");
+	});
+
+	it("lists the saved checks as name, id and instructions, or says there are none", () => {
+		const text = renderSavedChecks(SAVED_CHECKS);
+		expect(text.split("\n")[0]).toMatch(
+			/^cites-source\s+3f2c9a1e-7b4d-4e21-9c0a-5d8f1e2b6a73\s+Links the page the answer came from$/,
+		);
+		expect(renderSavedChecks({ checks: [] })).toBe("No saved checks yet.");
 	});
 });

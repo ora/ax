@@ -8,7 +8,8 @@
 //
 // Serves:
 //   POST /auth/token                 the key exchange (any key is accepted)
-//   POST /studio/v1/sets/preview         the plan of a set; nothing is created
+//   POST /studio/v1/sets/preview         the plan of a set, each goal's checks resolved; nothing is created
+//   GET  /studio/v1/sets/checks          the organization's saved checks
 //   POST /studio/v1/sets                 a set, just created
 //   GET  /studio/v1/sets                 the organization's sets
 //   GET  /studio/v1/sets/:id             the set: running on the first read, complete after it
@@ -69,6 +70,27 @@ function send(res, status, body) {
 	res.end(JSON.stringify(body));
 }
 
+const SAVED = {
+	id: "3f2c9a1e-7b4d-4e21-9c0a-5d8f1e2b6a73",
+	name: "cites-source",
+	instructions: "Links the page the answer came from",
+};
+
+// A goal's checks as the request names them, resolved the way the platform does: a name with instructions is
+// new, a name or an id that is the saved check is saved, anything else is refused (422 SET_INVALID).
+function resolveChecks(checks) {
+	const resolved = [];
+	for (const check of checks) {
+		if (check.id !== undefined || (check.instructions === undefined && check.name)) {
+			const found =
+				check.id === SAVED.id || check.name?.toLowerCase() === SAVED.name ? SAVED : undefined;
+			if (!found) return { refused: `No saved check ${check.id ?? `named "${check.name}"`}.` };
+			resolved.push({ ...found, status: "saved" });
+		} else resolved.push({ id: null, ...check, status: "new" });
+	}
+	return { resolved };
+}
+
 let reads = 0;
 
 /** The secrets created so far, by name: metadata only, as the platform answers (the value is dropped). */
@@ -116,7 +138,7 @@ async function secretsRoute(req, res, pathname) {
 	return send(res, 404, { error: "not_found", message: "No such secret." });
 }
 
-const server = createServer((req, res) => {
+const server = createServer(async (req, res) => {
 	const { pathname } = new URL(req.url, `http://localhost:${PORT}`);
 	const route = `${req.method} ${pathname}`;
 
@@ -125,13 +147,30 @@ const server = createServer((req, res) => {
 	if (REFUSALS[MODE]) return send(res, ...REFUSALS[MODE]);
 	if (pathname.startsWith("/studio/v1/secrets")) return void secretsRoute(req, res, pathname);
 
-	if (route === "POST /studio/v1/sets/preview") {
+	if (route === "POST /studio/v1/sets/preview" || route === "POST /studio/v1/sets") {
+		// Each goal's checks are resolved first, as the platform does: an unknown saved check refuses the set.
+		const asked = ((await readBody(req)).goals ?? []).map((goal) =>
+			typeof goal === "string" ? [] : (goal.checks ?? []),
+		);
+		const checks = [];
+		for (const goalChecks of asked) {
+			const { resolved, refused } = resolveChecks(goalChecks);
+			if (refused)
+				return send(res, 422, {
+					error: "Validation failed",
+					code: "SET_INVALID",
+					message: refused,
+				});
+			checks.push(resolved);
+		}
+		if (route === "POST /studio/v1/sets") return send(res, 201, fixture("set-created"));
 		const preview = fixture("preview");
+		preview.goals = preview.goals.map((goal, i) => ({ ...goal, checks: checks[i] ?? [] }));
 		if (MODE === "over") preview.runs = { ...preview.runs, left: 3, fits: false };
 		return send(res, 200, preview);
 	}
-	if (route === "POST /studio/v1/sets") return send(res, 201, fixture("set-created"));
 	if (route === "GET /studio/v1/sets/agents") return send(res, 200, { agents: [] });
+	if (route === "GET /studio/v1/sets/checks") return send(res, 200, { checks: [SAVED] });
 	if (route === "GET /studio/v1/sets") return send(res, 200, fixture("list"));
 	if (req.method === "GET" && pathname.startsWith("/studio/v1/sets/")) {
 		reads += 1;

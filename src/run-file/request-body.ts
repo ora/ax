@@ -1,6 +1,6 @@
-import type { SetRequest } from "../api/sets";
+import type { SetGoalInput, SetRequest } from "../api/sets";
 import type { StandaloneRequest } from "../api/standalone";
-import { type SetFlags, setFieldsOf } from "../journey-set/args";
+import { goalsWithChecks, type SetFlags, setFieldsOf } from "../journey-set/args";
 import {
 	type DocumentSource,
 	type LoadedDocument,
@@ -72,11 +72,19 @@ export async function setBodyFromFile(
 	assertKind(document.body, "set", document.label);
 	const fields = setFieldsOf(flags);
 	if ("problem" in fields) throw new RunFileError(fields.problem);
-	const body = {
+	const body: Record<string, unknown> = {
 		...document.body,
 		...fields.fields,
 		...(goals.length > 0 ? { goals: [...goals] } : {}),
 	};
+	// A `--check` names a goal by its number in the goals the set ends up with: typed, or the document's.
+	if (flags.check?.length) {
+		if (!Array.isArray(body.goals))
+			throw new RunFileError(`--check needs goals, typed or in ${document.label}, to number.`);
+		const withChecks = goalsWithChecks(body.goals as SetGoalInput[], flags.check);
+		if ("problem" in withChecks) throw new RunFileError(withChecks.problem);
+		body.goals = withChecks.goals;
+	}
 	return (await resolved(document, body, deps)) as unknown as SetRequest;
 }
 
