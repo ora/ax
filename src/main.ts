@@ -12,6 +12,7 @@ import { journey, journeyUsage, noStreamFlag, run, runUsage } from "./commands/j
 import { learnCommand } from "./commands/learn";
 import { loginCommand } from "./commands/login";
 import { logoutCommand } from "./commands/logout";
+import { plan, planUsage } from "./commands/plan-cli";
 import { secrets, secretsUsage } from "./commands/secrets-cli";
 import { skillCommand } from "./commands/skill";
 import { webmcpAuditCommand } from "./commands/webmcp-audit";
@@ -430,6 +431,7 @@ const COMMAND_HELP = new Map<unknown, CommandHelp>([
 		secrets,
 		{ talksTo: oraPlatform, usage: secretsUsage, usageNext: { call: "ax secrets --help" } },
 	],
+	[plan, { talksTo: oraPlatform, usage: planUsage, usageNext: { call: "ax plan" } }],
 	[
 		generateFiles,
 		{
@@ -478,6 +480,7 @@ function helpScreen(): string {
 		`    run validate${d("|")}init${d("|")}schema ${d("Check a request document with ora, write a starter one, print its JSON Schema")}`,
 		`    run set list${d("|")}checks${d("|")}view${d("|")}cancel ${d("Your sets and saved goal checks: list them, follow a set live (--watch), stop one")}`,
 		`    secrets list${d("|")}create${d("|")}delete ${d("Your organization's named secrets, which run documents name in setup.secrets")}`,
+		`    plan ${d("[buy <plan>]")}    ${d("The plans on sale, your runs left, and the Studio page where one is bought")}`,
 		`    front                ${d("Manage Agent Front (ax login or ORA_API_KEY)")}`,
 		`    skill ${d("[name]")}        ${d("List, print, or install ora's agent skills")}`,
 		`    generate-files ${d("<domain>")} ${d("Draft a domain's agent files: ARD catalog, poppy.json, llms.txt, robots.txt edit, …")}`,
@@ -490,7 +493,7 @@ function helpScreen(): string {
 		`    ${oraSite()}`,
 		`      ${d("audit, webmcp-audit, journey, generate-files, skill, learn")}`,
 		`    ${oraPlatform()}`,
-		`      ${d("front, run, secrets, audit --tunnel ora, login, whoami, logout")}`,
+		`      ${d("front, run, secrets, plan, audit --tunnel ora, login, whoami, logout")}`,
 		"",
 		`  ${d("Examples:")}`,
 		`    ${g} ${NAME} audit https://docs.example.com`,
@@ -616,6 +619,7 @@ const root = defineCommand({
 		journey,
 		run,
 		secrets,
+		plan,
 		skill,
 		"generate-files": generateFiles,
 		learn,

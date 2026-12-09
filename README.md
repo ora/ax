@@ -389,7 +389,7 @@ ax whoami     # show the account ax uses on Ora's front
 ax logout     # end the sign-in, on ora and on this machine
 ```
 
-`ax login` prints a link and a short code, opens the link in your browser, and waits while you sign in and approve. If ora's sign-in server stops answering for a moment while you do, ax waits a little longer and tries again. Pass `--no-browser` to only print the link, for example over SSH. Approve only a sign-in you started yourself. The approval covers `runs:read` and `runs:write` for runs and sets, `secrets:bind` to name your organization's secrets in a run's setup, `secrets:read` and `secrets:write` for [`ax secrets`](#secrets), `tunnels:write` and `tunnels:connect` for audit tunnels, and read/write access to Front sites, website connections, pages, agent access, requests, and actions, plus read access to agent traffic. You can also approve `front.transmitters:mint` to create a transmitter credential. Webhook signing keys require a separate permission outside `ax login`. ora never grants more than your role allows. A viewer, for example, can hand over read access only.
+`ax login` prints a link and a short code, opens the link in your browser, and waits while you sign in and approve. If ora's sign-in server stops answering for a moment while you do, ax waits a little longer and tries again. Pass `--no-browser` to only print the link, for example over SSH. Approve only a sign-in you started yourself. The approval covers `runs:read` and `runs:write` for runs and sets, `secrets:bind` to name your organization's secrets in a run's setup, `secrets:read` and `secrets:write` for [`ax secrets`](#secrets), `billing:read` for [`ax plan`](#plans), `tunnels:write` and `tunnels:connect` for audit tunnels, and read/write access to Front sites, website connections, pages, agent access, requests, and actions, plus read access to agent traffic. You can also approve `front.transmitters:mint` to create a transmitter credential. Webhook signing keys require a separate permission outside `ax login`. ora never grants more than your role allows. A viewer, for example, can hand over read access only.
 
 The sign-in renews itself, and is stored in `~/.config/ax/session.json` (`$XDG_CONFIG_HOME/ax` when set, `%APPDATA%\ax` on Windows), readable by your account only. It lasts until you run `ax logout` or disconnect **ax** in ora under Settings › Connected apps. `ax logout` removes the file first and then ends the sign-in on ora, so nothing is left on disk even when ora can't be reached; it also removes a file this version of ax can't read. After that, ora refuses the next command, and a tunnel the sign-in opened closes within about half a minute. A sign-in is tied to its API address. If `ORA_PLATFORM_URL` points elsewhere, ax keeps the saved credential on this machine.
 
@@ -540,7 +540,7 @@ Launch 10 runs? [y/N]
 
 Answer `y` to launch. In CI or a pipe, pass `--yes` to confirm. Without it, AX prints the preview and exits `2`. A set takes up to 5 goals, 4 agents and 10 repeats, with a maximum of 200 runs per set.
 
-If a standalone run or set needs more simulations than your workspace has left, AX refuses the launch and points you to **Settings → Usage** in your workspace on Ora's front. For a set that exceeds the 200-run maximum, reduce the number of goals, agents, levels, or repeats.
+If a standalone run or set needs more simulations than your workspace has left, AX refuses the launch and points you to [`ax plan`](#plans), which shows the plans and the Studio page where one is bought. For a set that exceeds the 200-run maximum, reduce the number of goals, agents, levels, or repeats.
 
 #### The report
 
@@ -760,6 +760,21 @@ printf %s "$LINEAR_API_KEY" | ax secrets create linear-api-key   # in a script o
 - **`--json`** prints ora's answer as served: the list, the new secret's metadata (never its value), or `null` for a delete, which answers with no body. An error prints ora's error body, or the `{ "error": { "code", "message", "next" } }` envelope when there is none.
 
 It signs as every command on Ora's front does: `ORA_API_KEY` when set (with the `secrets:read` and `secrets:write` scopes), else your `ax login` sign-in. ora grants no more than your role allows. Exit codes: `0` done · `2` usage, no credential, or ora refused (a name already taken, reserved for a platform service or invalid; no secret by that name; a rejected key, `KEY_REJECTED`) · `3` the API failed · `130` Ctrl-C at the prompt.
+
+### Plans
+
+`ax plan` shows your organization's plan, its runs left this period, the plans and run packs on sale, and the Studio page where one is bought. ax never charges a card: an owner or admin of your organization chooses a plan and pays in Studio (Settings → Plan & billing).
+
+```
+ax plan [--json]                 # your plan, runs left, the plans on sale
+ax plan buy <plan> [--json]      # the plan's price and the Studio page where it is bought
+```
+
+- **`ax plan`** ends with running while runs are left, and with the Studio page once none are.
+- **`ax plan buy <plan>`** names a plan as `ax plan` lists it. It prints the price and the Studio link and exits `2`, because nothing was bought. The plan you already have exits `0`.
+- **`--json`** prints ora's answer as served (`GET /studio/v1/plans`), with the link in `data.buyUrl`.
+
+It signs as every command on Ora's front does: `ORA_API_KEY` when set (with the `billing:read` scope), else your `ax login` sign-in. Exit codes: `0` shown · `2` usage, no credential, ora refused, or a plan to buy in Studio · `3` the API failed.
 
 ## Environment variables
 

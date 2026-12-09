@@ -19,6 +19,7 @@ const commandsFor = {
 	setView: ["run-set-view"],
 	setCancel: ["run-set-cancel"],
 	setChecks: ["run-set-checks"],
+	plans: ["plan", "plan-buy"],
 } as const;
 
 export type UsageOperation = keyof typeof commandsFor;
@@ -34,6 +35,7 @@ export function withCliUsage<T>(version: string, args: string[], run: () => T): 
 	if (name === "run" && subcommand === "set") candidate = `run-set-${action}`;
 	else if (name === "run" && (subcommand === "view" || subcommand === "validate"))
 		candidate = `run-${subcommand}`;
+	else if (name === "plan" && subcommand === "buy") candidate = "plan-buy";
 	const command = knownCommands.find((known) => known === candidate);
 	if (!command || !/^\d+\.\d+\.\d+$/.test(version)) return run();
 

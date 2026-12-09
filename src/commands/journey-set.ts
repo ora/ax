@@ -13,7 +13,7 @@ import { onInterrupt } from "../journey-set/interrupt";
 import { progressFor } from "../journey-set/live-watch";
 import { previewProblem, renderList, renderPreview, renderReport } from "../journey-set/render";
 import type { SetProgress } from "../journey-set/set-progress";
-import { isRunLimitError, workspaceUsageStep } from "../journey-set/usage";
+import { buyRunsStep, isRunLimitError } from "../journey-set/usage";
 import { errorChain, servedBody } from "../report/error-chain";
 import { type CommandError, reportError } from "../report/json-error";
 import { axCall, type NextStep, placeholder, printNext } from "../report/next-line";
@@ -135,7 +135,7 @@ const USAGE_STATUSES: ReadonlySet<number> = new Set([400, 402, 403, 404, 409, 42
  * (none, a sign-in that ended, an address ax will not send one to) reads as it does for every
  * command; `next` is the call to make again once it is in order.
  */
-function failedCall(error: unknown, json: boolean, next: NextStep): number {
+export function failedCall(error: unknown, json: boolean, next: NextStep): number {
 	const credential = credentialFailure(error, { retry: next.call });
 	if (credential) {
 		return fail(
@@ -264,7 +264,7 @@ export async function journeySetRun(input: SetRunInput): Promise<number> {
 				{
 					code: "SET_REFUSED",
 					message: `${problem.message} Nothing was launched.`,
-					next: problem.reason === "allowance" ? workspaceUsageStep() : usage,
+					next: problem.reason === "allowance" ? buyRunsStep() : usage,
 				},
 				EXIT.USAGE,
 				json,
@@ -295,7 +295,7 @@ export async function journeySetRun(input: SetRunInput): Promise<number> {
 			}
 		}
 	} catch (error) {
-		return failedCall(error, json, isRunLimitError(error) ? workspaceUsageStep() : usage);
+		return failedCall(error, json, isRunLimitError(error) ? buyRunsStep() : usage);
 	}
 	try {
 		created = await client.create(built.request);
@@ -303,7 +303,7 @@ export async function journeySetRun(input: SetRunInput): Promise<number> {
 			throw new Error("The launch response did not include a set ID.");
 	} catch (error) {
 		const next = launchMayHaveStarted(error) ? launchHistory("set", json) : usage;
-		return failedCall(error, json, isRunLimitError(error) ? workspaceUsageStep() : next);
+		return failedCall(error, json, isRunLimitError(error) ? buyRunsStep() : next);
 	}
 
 	console.error(`Set ${created.setId} started.`);
