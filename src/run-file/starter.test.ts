@@ -54,10 +54,10 @@ describe("the starter documents", () => {
 		expect(unused([setup], [setup])).toEqual([]);
 	});
 
-	it("shows a script in comments only: ora refuses one where it does not run setup scripts", () => {
-		const document = starterDocument("run", "https://api.ora.ai", "run.yaml");
-		expect((parse(document) as { setup: Setup }).setup.script).toBeUndefined();
-		expect(document).toContain("  # script:\n");
+	it("leaves a setup script out, even as a comment: not every deployment runs one yet", () => {
+		expect(starterDocument("run", "https://api.ora.ai", "run.yaml")).not.toMatch(
+			/^\s*#?\s*script:/m,
+		);
 	});
 
 	it("a set's setups do too, each variant as it runs: the set's setup with its own over it", () => {

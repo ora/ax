@@ -29,7 +29,7 @@ Commands:
 - **`audit <url>`** — run ora's hosted agent-readiness audit against a site: live progress, then a layered report of what passed, what's broken, and ora's ranked list of the highest-impact fixes (or `--json` for the raw contract payload). No account or API key needed. Gate CI with `--min-score`.
 - **`webmcp-audit <url>`** — audit a page's `document.modelContext` tools in a real browser. Works on any http(s) URL, localhost included, so you can check a surface before you publish it. Measures the page the way ora's capture worker does and has ora score it; nothing is stored, published, or ranked.
 - **`journey --domain <site>`** — run a real AI agent at a site on one of ora's curated tasks through the public journey API: no key, no workspace. A partner API key unlocks a goal of your own and a larger allowance. `ax deep-journey <url>` is a supported alias.
-- **`run "<goal>"`** — run one evaluation on Ora's front. For multiple goals, harnesses or repeats use [`ax run set create`](#evaluation-sets). Either can start from a [request document](#request-documents) (`-f run.yaml`) that also sets the agent's parameters and prepares its workspace: a repository, a script, packages, MCP servers, skills and secrets. `ax run validate` checks one before anything starts. Both require a sign-in or API key for Ora's front.
+- **`run "<goal>"`** — run one evaluation on Ora's front. For multiple goals, harnesses or repeats use [`ax run set create`](#evaluation-sets). Either can start from a [request document](#request-documents) (`-f run.yaml`) that also sets the agent's parameters and prepares its workspace: a repository, packages, MCP servers, skills and secrets. `ax run validate` checks one before anything starts. Both require a sign-in or API key for Ora's front.
 - **`secrets list|create|delete`** — your organization's named secrets on Ora's front, which a [request document](#request-documents) names under `setup.secrets`. A value is read from a hidden prompt or stdin, never the command line, and never shown again. [Secrets](#secrets).
 - **`front`** — create sites, configure website connections, and manage an existing Front. [Site management guide](#manage-an-agent-front-site).
 - **`skill [name]`** — list, print, or install ora's agent skills, digest-verified from the public registry.
@@ -650,9 +650,6 @@ setup:
   repo:
     url: https://github.com/acme/linear-scripts
     ref: main                  # pinned to its commit before sending (see below)
-  script:
-    file: ./setup.sh           # read from beside this document and sent as `run`
-    timeout: 120
   packages:
     npm: ["@linear/sdk@58.1.0"]
   mcp:
@@ -670,7 +667,6 @@ The first line points editors that speak the YAML language server at the schema,
 |---|---|
 | `secrets` | Maps a variable name to the name of one of your organization's secrets. Every other field names the variable; a document never holds a value. |
 | `repo` | A git repository (`url`, `ref`, and optionally `path`, `subpath`, and a `token` variable for a private one), cloned into the workspace. A set clones it once for all of its variants. |
-| `script` | A script (`run`, or `file` beside the document) run after the clone and the package installs, with its own `timeout` and the `secrets` it reads. If it fails, the run ends before the agent starts and is not counted against the agent. Where ora does not run setup scripts yet, a document with one is refused, and `ax run validate` says so. |
 | `packages` | `npm` and `pip` packages at exact versions, installed onto the agent's `PATH`. |
 | `mcp` | MCP servers, each with its own `name`: a remote one by `url` (with `headers`), or a local one started from an npm `package` at an exact version. |
 | `skills` | One of your Studio skills by its slug, or `builtin:<id>`. A set takes `builtin:` skills only. |
@@ -680,7 +676,6 @@ Secrets are created in Studio (Settings → Secrets) or with [`ax secrets create
 
 - **Flags override the document.** `--domain` replaces `site`, `--agent` replaces `agent` (a set's `agents`), and `--agents`, `--model`, `--levels`, `--brand`, `--docs`, `--exact` and `--repeat` replace their fields. A goal typed replaces `goal`; goals typed replace a set's `goals`. ax checks only which command a document is for: one with `goals`, `variants` or a list of `agents` is a set, and `ax run` refuses it (exit `2`, naming `ax run set create -f <file>`); one with `goal` is a single run, and the set command refuses it. Every other field is ora's to accept or refuse.
 - **Local references are resolved before sending.**
-  - A `script.file` (a variant's too) is read relative to the document, or the working directory for stdin, and sent as `run`. Its `runtime` comes from the extension when the document names none: `.sh`/`.bash` bash, `.js`/`.mjs`/`.cjs` javascript, `.py` python, anything else bash. Giving both `file` and `run` is a usage error.
   - A `repo.ref` that is a branch or tag is pinned to its commit with your own git (`git ls-remote`, no prompt, 15 s). That is what lets a private repository's branch work: ora never reads a secret's value, so it cannot list a private repository's refs. An annotated tag is pinned to the commit it points to. When git is missing or cannot read the repository, the ref is sent as written and ora resolves a public repository itself.
   - A repository address with a username or password in it is refused before git runs, and never printed: name a secret in `repo.token` instead.
   - A skill naming a local folder (`./`, `../`, `/`, `~/`) is refused: uploading a skill folder is not supported yet, so add the skill in Studio and name it by its slug.
