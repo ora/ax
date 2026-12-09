@@ -7,7 +7,7 @@
 /** An environment variable name, e.g. `LINEAR_API_KEY`. */
 export type EnvName = string;
 
-/** Agent parameters. Which ones an agent takes is in its `capabilities.params` (`GET /studio/v1/sets/agents`). */
+/** Agent parameters. Which ones an agent takes is in its harness's `capabilities.params` (`GET /studio/v1/sets/agents`). */
 export interface RunParams {
 	temperature?: number;
 	maxOutputTokens?: number;
@@ -85,7 +85,7 @@ export interface RunPreview {
 	notes: string[];
 }
 
-/** What an agent can be set up with (`GET /studio/v1/sets/agents`, per agent). */
+/** What a harness's agents can be set up with (`GET /studio/v1/sets/agents`, once per harness). */
 export interface AgentCapabilities {
 	params: string[];
 	mcp: "local_and_remote" | "remote" | "none";

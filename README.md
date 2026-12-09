@@ -672,7 +672,7 @@ The first line points editors that speak the YAML language server at the schema,
 | `skills` | One of your Studio skills by its slug, or `builtin:<id>`. A set takes `builtin:` skills only. |
 | `env` | Variables from `secrets` given to the agent itself. A variable an MCP server reads can't also be one of these: give the server its own name for the same secret, as above. |
 
-Secrets are created in Studio (Settings → Secrets) or with [`ax secrets create`](#secrets); skills are added in Studio (Settings → Agent tools). Not every agent takes every part: `ax run set agents --json` lists each agent's `capabilities`, and a document that asks for more is refused, naming the field.
+Secrets are created in Studio (Settings → Secrets) or with [`ax secrets create`](#secrets); skills are added in Studio (Settings → Agent tools). Not every agent takes every part: `ax run set agents --json` lists what each harness's agents can be set up with (`harnesses`), and a document that asks for more is refused, naming the field.
 
 - **Flags override the document.** `--domain` replaces `site`, `--agent` replaces `agent` (a set's `agents`), and `--agents`, `--model`, `--levels`, `--brand`, `--docs`, `--exact` and `--repeat` replace their fields. A goal typed replaces `goal`; goals typed replace a set's `goals`. ax checks only which command a document is for: one with `goals`, `variants` or a list of `agents` is a set, and `ax run` refuses it (exit `2`, naming `ax run set create -f <file>`); one with `goal` is a single run, and the set command refuses it. Every other field is ora's to accept or refuse.
 - **Local references are resolved before sending.**
