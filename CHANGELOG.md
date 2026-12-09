@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.20.1](https://github.com/ora/ax/compare/v0.20.0...v0.20.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **run:** read an agent's setup capabilities once per harness ([#133](https://github.com/ora/ax/issues/133)) ([0a87be2](https://github.com/ora/ax/commit/0a87be26daf67a65d424a4e120068fa0cc2634a4))
+
 ## [0.20.0](https://github.com/ora/ax/compare/v0.19.0...v0.20.0) (2026-12-09)
 
 
