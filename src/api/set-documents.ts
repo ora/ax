@@ -216,7 +216,7 @@ export interface SetAgents {
 		harness: string;
 		model: string;
 		default: boolean;
-		/** What the agent can be set up with; absent on a platform that predates it. */
-		capabilities?: AgentCapabilities;
 	}[];
+	/** What each listed harness's agents can be set up with, once per harness; absent on a platform that predates it. */
+	harnesses?: { harness: string; capabilities: AgentCapabilities }[];
 }
