@@ -46,6 +46,41 @@ describe("runBodyFromFile", () => {
 });
 
 describe("setBodyFromFile", () => {
+	it("adds each --check to the document's goal it numbers, keeping the checks the document gives", async () => {
+		const deps = memoryDeps({
+			[`${CWD}/set.yaml`]:
+				"site: linear.app\ngoals:\n  - Find pricing\n  - text: Find the API\n    checks: [{ name: cites-source }]\n",
+		});
+		const flags = { ...noFlags, check: ["2:names-endpoint=Names the endpoint", "1:cites-source"] };
+		const body = await setBodyFromFile("set.yaml", [], flags, deps);
+		expect(body.goals).toEqual([
+			{ text: "Find pricing", checks: [{ name: "cites-source" }] },
+			{
+				text: "Find the API",
+				checks: [
+					{ name: "cites-source" },
+					{ name: "names-endpoint", instructions: "Names the endpoint" },
+				],
+			},
+		]);
+	});
+
+	it("numbers --check against the goals typed when they replace the document's", async () => {
+		const body = await setBodyFromFile(
+			"set.yaml",
+			["a", "b"],
+			{ ...noFlags, check: ["2:x"] },
+			setDeps(),
+		);
+		expect(body.goals).toEqual(["a", { text: "b", checks: [{ name: "x" }] }]);
+	});
+
+	it("refuses a --check whose goal number is past the goals", async () => {
+		await expect(
+			setBodyFromFile("set.yaml", [], { ...noFlags, check: ["2:x"] }, setDeps()),
+		).rejects.toThrow("numbered 1 to 1");
+	});
+
 	it("sends the document as written when no flag is given", async () => {
 		expect(await setBodyFromFile("set.yaml", [], noFlags, setDeps())).toEqual({
 			site: "linear.app",

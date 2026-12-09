@@ -3,6 +3,7 @@ import { UsageError } from "../commands/dispatch";
 import {
 	journeySetAgents,
 	journeySetCancel,
+	journeySetChecks,
 	journeySetList,
 	journeySetRun,
 	journeySetView,
@@ -33,6 +34,7 @@ const create: SetOperation = async (args, _context) => {
 			exact: text,
 			repeat: text,
 			yes: flag,
+			check: { type: "string", multiple: true },
 		},
 	});
 	const flags = {
@@ -44,6 +46,7 @@ const create: SetOperation = async (args, _context) => {
 		docs: values.docs,
 		exact: values.exact,
 		repeat: values.repeat,
+		check: values.check,
 	};
 	const file = values.file;
 	const document =
@@ -76,6 +79,11 @@ const list: SetOperation = async (args, _context) => {
 	return journeySetList({ json: Boolean(values.json) });
 };
 
+const checks: SetOperation = async (args, _context) => {
+	const { values } = parseArgs({ args, options: output });
+	return journeySetChecks({ json: Boolean(values.json) });
+};
+
 const view: SetOperation = async (args, _context) => {
 	const { values, positionals } = parseArgs({
 		args,
@@ -104,6 +112,7 @@ const OPERATIONS: ReadonlyMap<string, SetOperation> = new Map([
 	["create", create],
 	["agents", agents],
 	["list", list],
+	["checks", checks],
 	["view", view],
 	["cancel", cancel],
 ]);
@@ -112,6 +121,6 @@ const OPERATIONS: ReadonlyMap<string, SetOperation> = new Map([
 export async function setCommand(args: string[], context: RunCliContext): Promise<number> {
 	const [operation, ...rest] = args;
 	const run = operation === undefined ? undefined : OPERATIONS.get(operation);
-	if (!run) throw new UsageError(`Use ax run set create, list, view, cancel or agents.`);
+	if (!run) throw new UsageError(`Use ax run set create, list, checks, view, cancel or agents.`);
 	return run(rest, context);
 }

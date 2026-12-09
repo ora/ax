@@ -18,6 +18,7 @@ const commandsFor = {
 	setAgents: ["run-set-agents"],
 	setView: ["run-set-view"],
 	setCancel: ["run-set-cancel"],
+	setChecks: ["run-set-checks"],
 } as const;
 
 export type UsageOperation = keyof typeof commandsFor;

@@ -12,11 +12,17 @@ import preview from "../journey-set/__fixtures__/preview.json";
 import complete from "../journey-set/__fixtures__/set-complete.json";
 import created from "../journey-set/__fixtures__/set-created.json";
 import running from "../journey-set/__fixtures__/set-running.json";
+import {
+	COMPLETE_WITH_CHECKS,
+	PREVIEW_WITH_CHECKS,
+	SAVED_CHECKS,
+} from "../journey-set/__fixtures__/with-checks";
 import type { SetProgress } from "../journey-set/set-progress";
 import { EXIT } from "./exit-codes";
 import {
 	INTERRUPTED,
 	journeySetCancel,
+	journeySetChecks,
 	journeySetList,
 	journeySetRun,
 	journeySetView,
@@ -44,6 +50,7 @@ function fakeClient(over: Partial<SetsClient> = {}) {
 		create: async (request: SetRequest) => noted("create", request, CREATED),
 		get: async (id: string) => noted("get", id, gets.shift() ?? COMPLETE),
 		list: async () => noted("list", undefined, list as SetList),
+		checks: async () => noted("checks", undefined, SAVED_CHECKS),
 		cancel: async (id: string) => noted("cancel", id, { setId: id, cancelled: true }),
 		// No live stream unless a test gives one: the platform cannot open it.
 		follow: async (id: string) => {
@@ -667,5 +674,89 @@ describe("with no credential at all", () => {
 		});
 		expect(exit).toBe(EXIT.USAGE);
 		expect(JSON.parse(stdout)).toMatchObject({ error: { code: "MISSING_API_KEY" } });
+	});
+});
+
+describe("goal checks", () => {
+	const checked = { goals: [{ text: "Find the worst", checks: [{ name: "lowest-entry" }] }] };
+
+	it("sends a goal's checks to the preview and to the launch, prints them in the preview and the verdicts in the report", async () => {
+		const sent: { op: string; request: SetRequest }[] = [];
+		const client = fakeClient({
+			preview: async (request) => {
+				sent.push({ op: "preview", request });
+				return PREVIEW_WITH_CHECKS;
+			},
+			create: async (request) => {
+				sent.push({ op: "create", request });
+				return COMPLETE_WITH_CHECKS;
+			},
+			get: async () => COMPLETE_WITH_CHECKS,
+		});
+		const { exit } = await run(
+			{
+				goals: ["Find the worst"],
+				flags: { domain: "linear.app", levels: false, check: ["1:lowest-entry"] },
+			},
+			client,
+		);
+		expect(exit).toBe(EXIT.OK);
+		expect(sent).toEqual([
+			{ op: "preview", request: { site: "linear.app", goals: checked.goals } },
+			{ op: "create", request: { site: "linear.app", goals: checked.goals } },
+		]);
+		expect(stderr).toContain("Check (new): lowest-entry");
+		expect(stdout).toContain("Goal 1 checks");
+		expect(stdout).toContain("did not pass  cites-source");
+	});
+
+	it("a bad --check is a usage error before any request", async () => {
+		const client = fakeClient();
+		const { exit, calls } = await run(
+			{ flags: { domain: "linear.app", levels: false, check: ["9:x"] } },
+			client,
+		);
+		expect(exit).toBe(EXIT.USAGE);
+		expect(calls).toEqual([]);
+		expect(stderr).toContain("numbered 1 to 1");
+	});
+
+	it("the platform's refusal of a check is shown verbatim and is a usage error (exit 2), body under --json", async () => {
+		const body = {
+			error: "Unprocessable",
+			code: "SET_INVALID",
+			message: 'A saved check named "lowest-entry" already says something else (id c1): "x".',
+			details: [{ code: "check_name_taken" }],
+		};
+		const refuse = () =>
+			fakeClient({
+				preview: async () => {
+					throw new PlatformApiError(body.message, { status: 422, payload: body });
+				},
+			});
+		const flags = { domain: "linear.app", levels: false, check: ["1:lowest-entry=y"] };
+		expect((await run({ flags }, refuse())).exit).toBe(EXIT.USAGE);
+		expect(stderr).toContain(body.message);
+		stdout = "";
+		stderr = "";
+		expect((await run({ flags, json: true }, refuse())).exit).toBe(EXIT.USAGE);
+		expect(JSON.parse(stdout)).toEqual(body);
+	});
+
+	it("ax run set checks prints name, id and instructions, and under --json the served document", async () => {
+		const { client } = fakeClient();
+		expect(await journeySetChecks({ json: false, client })).toBe(EXIT.OK);
+		expect(stdout).toContain(SAVED_CHECKS.checks[0].id);
+		expect(stdout).toContain(SAVED_CHECKS.checks[0].instructions);
+		stdout = "";
+		expect(await journeySetChecks({ json: true, client })).toBe(EXIT.OK);
+		expect(JSON.parse(stdout)).toEqual(SAVED_CHECKS);
+	});
+
+	it("a refused checks list is a usage error pointing back at the list", async () => {
+		const refused = new PlatformApiError("No scope.", { status: 403, payload: { code: "X" } });
+		const { client } = fakeClient({ checks: () => Promise.reject(refused) });
+		expect(await journeySetChecks({ json: false, client })).toBe(EXIT.USAGE);
+		expect(stderr).toContain("Next: ax run set checks");
 	});
 });

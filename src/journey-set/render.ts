@@ -2,6 +2,7 @@ import type { SetGroups } from "../api/run-spec";
 import type { SetCell, SetDocument, SetList, SetPreview } from "../api/sets";
 import { changedSetupParts } from "../run-file/setup-summary";
 import { plain } from "../ui/ansi";
+import { checkVerdictLines, previewCheckLines } from "./check-lines";
 import { groupWordsOf } from "./groups";
 
 // The preview and the report as text. Every number printed is one the platform served; this
@@ -37,7 +38,9 @@ const ROW_WORDS: Readonly<Record<SetGroups, (preview: SetPreview, row: PreviewRo
 /** The preview a person reads before anything is launched. */
 export function renderPreview(preview: SetPreview): string {
 	const lines: string[] = [`${preview.site}: a set of journeys`];
-	for (const goal of preview.goals) lines.push(`  Goal ${goal.index}: ${plain(goal.text)}`);
+	for (const goal of preview.goals) {
+		lines.push(`  Goal ${goal.index}: ${plain(goal.text)}`, ...previewCheckLines(goal.checks));
+	}
 	if (preview.brand !== null) lines.push(`  Brand: ${plain(preview.brand)}`);
 	const groups = groupWordsOf(preview);
 	const rowWords = ROW_WORDS[groups.key];
@@ -149,6 +152,7 @@ export function renderReport(set: SetDocument, options: { cells?: boolean } = {}
 			}
 		}
 	}
+	lines.push(...checkVerdictLines(set));
 	const closing = [
 		...set.gaps.map((gap) => gap.line),
 		...set.skippedLevels.map((s) => `${s.goal === null ? "" : `Goal ${s.goal}: `}${s.note}`),

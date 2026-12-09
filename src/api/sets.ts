@@ -4,7 +4,14 @@ import { decodeEventBlock } from "./platform";
 import { jsonOrNull, PlatformApiError } from "./platform-error";
 import { missingScopes, refusalMessage } from "./platform-refusal";
 import type { RunPreview } from "./run-spec";
-import type { SetAgents, SetDocument, SetList, SetPreview, SetRequest } from "./set-documents";
+import type {
+	SavedChecks,
+	SetAgents,
+	SetDocument,
+	SetList,
+	SetPreview,
+	SetRequest,
+} from "./set-documents";
 import type {
 	RunTrajectory,
 	StandaloneEvidence,
@@ -18,11 +25,17 @@ import type {
 // also what `--json` prints (ax invariants 1 and 4).
 
 export type {
+	CheckRef,
+	CheckVerdict,
+	PreviewCheck,
+	SavedCheck,
+	SavedChecks,
 	SetAgents,
 	SetBreakdown,
 	SetCell,
 	SetDocument,
 	SetGap,
+	SetGoalInput,
 	SetList,
 	SetPreview,
 	SetRequest,
@@ -36,6 +49,8 @@ export interface SetsClient {
 	create(request: SetRequest): Promise<SetDocument>;
 	get(id: string): Promise<SetDocument>;
 	list(): Promise<SetList>;
+	/** `GET /studio/v1/sets/checks`: the organization's saved goal checks. */
+	checks(): Promise<SavedChecks>;
 	cancel(id: string): Promise<unknown>;
 	/**
 	 * Follow a set live (`GET /studio/v1/sets/{id}/stream`, server-sent events): `onSet` gets each
@@ -105,7 +120,11 @@ export function createSetsClient(options: SetsClientOptions): AxClient {
 	) => {
 		const canonical = `${base}/studio/v1${path}`;
 		const legacyPath =
-			path === "/sets/agents" ? "/agents" : path.replace(/(\/runs\/[^/]+)\/events$/, "$1/stream");
+			path === "/sets/agents"
+				? "/agents"
+				: path === "/sets/checks"
+					? "/checks"
+					: path.replace(/(\/runs\/[^/]+)\/events$/, "$1/stream");
 		const scope = method === "GET" ? "runs:read" : "runs:write";
 		async function request(url: string) {
 			let response = await fetchAt(url, await credential.bearer());
@@ -235,6 +254,7 @@ export function createSetsClient(options: SetsClientOptions): AxClient {
 		create: (request) => call("setCreate", "POST", "/sets", request),
 		get: (id) => call("setView", "GET", `/sets/${encodeURIComponent(id)}`),
 		list: () => call("setList", "GET", "/sets"),
+		checks: () => call("setChecks", "GET", "/sets/checks"),
 		cancel: (id) => call("setCancel", "POST", `/sets/${encodeURIComponent(id)}/cancel`, {}),
 	};
 }
