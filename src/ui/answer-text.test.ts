@@ -65,6 +65,16 @@ describe("answerRows", () => {
 
 	it("never reads bold inside inline code", () => {
 		expect(answerRows("use `**kwargs` here", MARKED)).toEqual(["use <c>**kwargs</c> here"]);
+		expect(answerRows("**`a**` b**", MARKED)).toEqual(["<b><c>a**</c> b</b>"]);
+	});
+
+	it("draws bold around inline code, as agents often write a name", () => {
+		expect(answerRows("Use the built-in **`express.static(root)`** middleware.", MARKED)).toEqual([
+			"Use the built-in <b><c>express.static(root)</c></b> middleware.",
+		]);
+		expect(answerRows("**Run `npm ci` first**, then __`npm test`__", MARKED)).toEqual([
+			"<b>Run <c>npm ci</c> first</b>, then <b><c>npm test</c></b>",
+		]);
 	});
 
 	it("keeps a block open to the end when its fence never closes", () => {

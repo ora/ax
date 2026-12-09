@@ -19,22 +19,27 @@ const DEFAULT_PALETTE: AnswerPalette = { bold: pc.bold, code: pc.cyan, block: pc
 const FENCE = /^\s*(```|~~~)/;
 const HEADING = /^\s{0,3}#{1,6}\s+(.*?)(?:\s+#+)?\s*$/;
 
-/**
- * One line of prose: inline code first (its contents are never read as bold), then bold. As in Markdown, `__`
- * neither opens nor closes inside a word, so an identifier such as WORKER__HTTP__PORT is left as written.
- */
+const CODE = "`[^`\\n]+`";
+const CODE_SPAN = new RegExp(CODE, "g");
+
+// Read left to right, a code span is taken whole wherever one starts, so its contents are never read as bold.
+// Bold may hold code spans, as in **`express.static`**. As in Markdown, `__` neither opens nor closes inside a
+// word, so an identifier such as WORKER__HTTP__PORT is left as written.
+const INLINE = new RegExp(
+	`(${CODE})` +
+		`|\\*\\*((?:${CODE}|[^*\`\\n])+)\\*\\*` +
+		`|(?<![\\p{L}\\p{N}_])__((?:${CODE}|[^_\`\\n])+)__(?![\\p{L}\\p{N}_])`,
+	"gu",
+);
+
+const codeSpans = (text: string, paint: AnswerPalette): string =>
+	text.replace(CODE_SPAN, (span) => paint.code(span.slice(1, -1)));
+
+/** One line of prose, its inline code and bold drawn. */
 function inline(line: string, paint: AnswerPalette): string {
-	return line
-		.split(/(`[^`\n]+`)/)
-		.map((part) =>
-			part.length > 2 && part.startsWith("`") && part.endsWith("`")
-				? paint.code(part.slice(1, -1))
-				: part.replace(
-						/\*\*([^*\n]+)\*\*|(?<![\p{L}\p{N}_])__([^_\n]+)__(?![\p{L}\p{N}_])/gu,
-						(_whole, star?: string, under?: string) => paint.bold(star ?? under ?? ""),
-					),
-		)
-		.join("");
+	return line.replace(INLINE, (_whole, code?: string, star?: string, under?: string) =>
+		code ? paint.code(code.slice(1, -1)) : paint.bold(codeSpans(star ?? under ?? "", paint)),
+	);
 }
 
 /** An answer as terminal lines, its control bytes dropped first. */
