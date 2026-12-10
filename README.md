@@ -417,7 +417,7 @@ With `--json`, the saved document contains both the compact `trajectory` used to
 |---|---|
 | `--domain <d>` | Optional target site. Claude Code and Codex receive it as a prompt hint. For `claude-consumer` and `chatgpt-consumer`, name the site in your goal to ensure the agent sees it. |
 | `--agent <id>` | One agent as `harness` or `harness/model`, for example `codex/gpt-5.4-mini`. Omit to use the plan default. |
-| `--skip-agent-front` | Run without Ora: on a site connected to Ora, the agent is given the site's own pages instead of the ones Ora serves. Needs `--domain` and an agent that fetches pages itself (`claude-code`, `claude-agent-sdk`); any other run is refused. In a request document, `skipAgentFront: true`. |
+| `--skip-agent-front` | Run without Ora: on a site connected to Ora, the agent is given the site's own pages instead of the ones Ora serves. Needs `--domain` and an agent that fetches pages itself, such as `claude-code`; any other run is refused, and the refusal names the agents that do. In a request document, `skipAgentFront: true`. |
 | `-f <file>` | A [request document](#request-documents) (YAML or JSON, `-` for stdin): the goal, site, agent, params and setup. The goal typed and the flags above override its fields. |
 | `--print-body` | Print the request body ax would send (the document's local references resolved) and send nothing. |
 | `--json` | The saved run document, including the trajectory, transcript, execution state, usage and Studio report link when enabled. |
