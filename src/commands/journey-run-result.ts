@@ -21,6 +21,7 @@ function outcomeLines(run: StandaloneEvidence): string[] {
 	if (run.durationMs != null) chips.push(`${(run.durationMs / 1000).toFixed(1)}s`);
 	if (run.totalTokens != null) chips.push(`${chipTokens(run.totalTokens)} tokens`);
 	if (run.costUsd != null) chips.push(chipCost(run.costUsd));
+	if (run.skipAgentFront) chips.push("without Ora");
 
 	return [
 		"",

@@ -400,8 +400,8 @@ The sign-in renews itself, and is stored in `~/.config/ax/session.json` (`$XDG_C
 ### Standalone run
 
 ```
-ax run "<goal>" [--domain d] [--agent <harness[/model]>] [--print-body] [--json]
-ax run -f <run.yaml|-> ["<goal>"] [--domain d] [--agent <harness[/model]>] [--print-body] [--json]
+ax run "<goal>" [--domain d] [--agent <harness[/model]>] [--skip-agent-front] [--print-body] [--json]
+ax run -f <run.yaml|-> ["<goal>"] [--domain d] [--agent <harness[/model]>] [--skip-agent-front] [--print-body] [--json]
 ax run view <run-id> [--watch] [--wait <minutes>] [--json] [--spec]
 ```
 
@@ -417,10 +417,11 @@ With `--json`, the saved document contains both the compact `trajectory` used to
 |---|---|
 | `--domain <d>` | Optional target site. Claude Code and Codex receive it as a prompt hint. For `claude-consumer` and `chatgpt-consumer`, name the site in your goal to ensure the agent sees it. |
 | `--agent <id>` | One agent as `harness` or `harness/model`, for example `codex/gpt-5.4-mini`. Omit to use the plan default. |
+| `--skip-agent-front` | Run without Ora: on a site connected to Ora, the agent is given the site's own pages instead of the ones Ora serves. Needs `--domain` and an agent that fetches pages itself, such as `claude-code`; any other run is refused, and the refusal names the agents that do. In a request document, `skipAgentFront: true`. |
 | `-f <file>` | A [request document](#request-documents) (YAML or JSON, `-` for stdin): the goal, site, agent, params and setup. The goal typed and the flags above override its fields. |
 | `--print-body` | Print the request body ax would send (the document's local references resolved) and send nothing. |
 | `--json` | The saved run document, including the trajectory, transcript, execution state, usage and Studio report link when enabled. |
-| `--spec` (`ax run view`) | Print the run as the request document that starts it again: `version`, `goal`, `site`, `agent` (`harness/model`), `params` and `setup`. |
+| `--spec` (`ax run view`) | Print the run as the request document that starts it again: `version`, `goal`, `site`, `agent` (`harness/model`), `params`, `setup` and, for a run without Ora, `skipAgentFront`. |
 
 Existing standalone commands using `--harness` or `--model` still work. For a set, use `--agent` for one selection or `--agents` for a comma-separated list.
 

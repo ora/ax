@@ -4,8 +4,8 @@ import { dispatchRunArgs } from "./run-cli/registry";
 
 export const runUsage = () =>
 	[
-		'ax run "<goal>" [--domain <site>] [--agent <harness[/model]>] [--print-body] [--json]',
-		'ax run -f <run.yaml|-> ["<goal>"] [--domain <site>] [--agent <harness[/model]>] [--print-body] [--json]',
+		'ax run "<goal>" [--domain <site>] [--agent <harness[/model]>] [--skip-agent-front] [--print-body] [--json]',
+		'ax run -f <run.yaml|-> ["<goal>"] [--domain <site>] [--agent <harness[/model]>] [--skip-agent-front] [--print-body] [--json]',
 		"ax run view <run-id> [--watch] [--wait <minutes>] [--json] [--spec]",
 		'ax run set create "<goal>" ["<goal>" ...] --domain <site> [--agent <harness[/model]> | --agents <list>]',
 		"           [--levels] [--brand <name>] [--docs <url>] [--exact <url>] [--repeat <n>]",
@@ -24,6 +24,8 @@ export const runUsage = () =>
 		"Sign in to Ora's front with ax login or set ORA_API_KEY. Omit agent selection to use your plan’s default agent.",
 		"Set creation previews the run count and asks before launching. Use --yes to confirm.",
 		"Single runs and watched run views exit 0 on success, 1 on another terminal state, 2 on error or still active, and 130 on Ctrl-C.",
+		"--skip-agent-front runs without Ora: on a site connected to Ora the agent is given the site's own pages.",
+		"It needs --domain and an agent that fetches pages itself, such as claude-code; any other run is refused, naming the agents that do.",
 		"",
 		"A request document (-f, YAML or JSON; - reads stdin) is the request body: goal or goals, site, agent(s),",
 		"params, setup (secrets by name, repo, packages, mcp, skills, env) and, for a set, variants.",

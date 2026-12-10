@@ -3,7 +3,7 @@ import { UsageError } from "../commands/dispatch";
 import { journeyCommand, standaloneRequestOf } from "../commands/journey";
 import { runBodyFromFile } from "../run-file/request-body";
 import type { RunCliContext } from "./context";
-import { agent, documentInput, output, text } from "./options";
+import { agent, documentInput, output, text, withoutOra } from "./options";
 import { printBody } from "./print-body";
 
 /**
@@ -14,7 +14,7 @@ export function singleRunArgs(rawArgs: string[]) {
 	const { values, positionals } = parseArgs({
 		args: rawArgs,
 		allowPositionals: true,
-		options: { ...output, ...agent, ...documentInput, harness: text, model: text },
+		options: { ...output, ...agent, ...withoutOra, ...documentInput, harness: text, model: text },
 	});
 	const file = values.file;
 	if (file === undefined && (positionals.length !== 1 || !positionals[0].trim()))
@@ -36,6 +36,8 @@ export function singleRunArgs(rawArgs: string[]) {
 		domain: values.domain,
 		agent: values.agent?.trim() ?? values.harness,
 		model: values.model,
+		// Only when typed: beside `-f`, an absent flag leaves the document's own field as written.
+		...(values["skip-agent-front"] ? { skipAgentFront: true } : {}),
 	};
 	return { file, typed, json: Boolean(values.json), printBody: Boolean(values["print-body"]) };
 }
@@ -56,6 +58,7 @@ export async function singleRunCommand(
 						site: typed.domain,
 						agent: typed.agent,
 						model: typed.model,
+						skipAgentFront: typed.skipAgentFront,
 					}),
 					typed,
 				};
