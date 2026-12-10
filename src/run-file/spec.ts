@@ -7,7 +7,7 @@ import { schemaModeline } from "./schemas";
 
 export type RunSpecSource = Pick<
 	StandaloneEvidence,
-	"goal" | "site" | "harness" | "model" | "params" | "setup"
+	"goal" | "site" | "harness" | "model" | "params" | "setup" | "skipAgentFront"
 >;
 
 /** The request a run was created with, as a run document. */
@@ -19,6 +19,8 @@ export function runSpecOf(run: RunSpecSource): Record<string, unknown> {
 		agent: run.model ? `${run.harness}/${run.model}` : run.harness,
 		...(run.params != null ? { params: run.params } : {}),
 		...(run.setup != null ? { setup: run.setup } : {}),
+		// Kept, or the document would start the same goal WITH Ora and call it the same run.
+		...(run.skipAgentFront ? { skipAgentFront: true } : {}),
 	};
 }
 

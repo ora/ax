@@ -10,6 +10,8 @@ export interface StandaloneRequest {
 	version?: 1;
 	params?: RunParams;
 	setup?: Setup;
+	/** Run without Ora: on a site connected to Ora, the agent is given the site's own pages. */
+	skipAgentFront?: boolean;
 }
 export type TranscriptEntry =
 	| { role: "user"; text: string }
@@ -64,6 +66,8 @@ export interface StandaloneEvidence extends StandaloneRun {
 	params?: RunParams | null;
 	/** The setup the run was created with, request-shaped and names only; absent on a platform that predates it. */
 	setup?: Setup | null;
+	/** True when the run read the site without Ora; absent on every other run. */
+	skipAgentFront?: boolean;
 }
 
 export function runIsLive(run: StandaloneRun): boolean {

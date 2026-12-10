@@ -29,12 +29,13 @@ export const nodeRunFileDeps: RunFileDeps = {
 	note: (line) => console.error(line),
 };
 
-/** The flags `ax run` lays over a document: the goal typed, `--domain`, `--agent` (or `--harness`), `--model`. */
+/** The flags `ax run` lays over a document: the goal typed, `--domain`, `--agent` (or `--harness`), `--model`, `--skip-agent-front`. */
 export interface RunOverrides {
 	goal?: string;
 	site?: string;
 	agent?: string;
 	model?: string;
+	skipAgentFront?: boolean;
 }
 
 const given = (fields: Record<string, unknown>): Record<string, unknown> =>

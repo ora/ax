@@ -24,6 +24,8 @@ export interface JourneyCommandInput {
 	domain?: string;
 	agent?: string;
 	model?: string;
+	/** `--skip-agent-front`: the run reads its site without Ora. */
+	skipAgentFront?: boolean;
 	json: boolean;
 	/**
 	 * The request document (`ax run -f`) this run was built from, and the body it resolved to: sent as it is,
@@ -34,17 +36,20 @@ export interface JourneyCommandInput {
 }
 
 /** The goal and flags typed on the command line; beside `-f`, what overrides the document. */
-export type TypedRun = Partial<Pick<JourneyCommandInput, "intent" | "domain" | "agent" | "model">>;
+export type TypedRun = Partial<
+	Pick<JourneyCommandInput, "intent" | "domain" | "agent" | "model" | "skipAgentFront">
+>;
 
 /** The request the typed goal and flags make: only the fields given. */
 export function standaloneRequestOf(
-	input: Pick<JourneyCommandInput, "intent" | "domain" | "agent" | "model">,
+	input: Pick<JourneyCommandInput, "intent" | "domain" | "agent" | "model" | "skipAgentFront">,
 ): StandaloneRequest {
 	return {
 		goal: input.intent,
 		...(input.domain !== undefined ? { site: input.domain } : {}),
 		...(input.agent ? { agent: input.agent } : {}),
 		...(input.model ? { model: input.model } : {}),
+		...(input.skipAgentFront ? { skipAgentFront: true } : {}),
 	};
 }
 
@@ -55,6 +60,7 @@ function typedWords(typed: TypedRun): string[] {
 		...(typed.domain ? ["--domain", typed.domain] : []),
 		...(typed.agent ? [typed.model ? "--harness" : "--agent", typed.agent] : []),
 		...(typed.model ? ["--model", typed.model] : []),
+		...(typed.skipAgentFront ? ["--skip-agent-front"] : []),
 	];
 }
 

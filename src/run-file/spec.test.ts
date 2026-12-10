@@ -35,6 +35,11 @@ describe("renderRunSpec", () => {
 });
 
 describe("runSpecOf", () => {
+	it("keeps a run without Ora a run without Ora, and leaves the field out of any other", () => {
+		expect(runSpecOf({ ...RUN, skipAgentFront: true })).toMatchObject({ skipAgentFront: true });
+		expect(runSpecOf(RUN)).not.toHaveProperty("skipAgentFront");
+	});
+
 	it("leaves the site out when the run had none", () => {
 		expect(runSpecOf({ ...RUN, site: null })).not.toHaveProperty("site");
 	});
