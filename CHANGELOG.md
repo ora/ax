@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.21.0](https://github.com/ora/ax/compare/v0.20.1...v0.21.0) (2026-12-10)
+
+
+### Features
+
+* **run:** --skip-agent-front runs without Ora ([#136](https://github.com/ora/ax/issues/136)) ([4f8af6c](https://github.com/ora/ax/commit/4f8af6c16321a6b1b9f9beacabd93df3ec1eae32))
+
 ## [0.20.1](https://github.com/ora/ax/compare/v0.20.0...v0.20.1) (2026-12-09)
 
 
