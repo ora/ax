@@ -558,7 +558,7 @@ function helpScreen(): string {
 		`  ${d("run options (Ora's front):")}`,
 		`    --domain <d>     ${d("Site the agent works on (e.g. stripe.com)")}`,
 		`    --agent <id>     ${d("One agent as harness or harness/model (omit for your plan default)")}`,
-		`    --skip-agent-front ${d("Run without Ora: the agent is given the site's own pages (needs --domain and an agent that fetches pages itself, such as claude-code)")}`,
+		`    --skip-agent-front  ${d("Run without Ora: the agent is given the site's own pages (needs --domain and an agent that fetches pages itself, such as claude-code)")}`,
 		`    -f <file|->      ${d("A request document, YAML or JSON (- reads stdin): goal, site, agent, params, setup; flags override it")}`,
 		`    --print-body     ${d("Print the request body (file references resolved) and send nothing")}`,
 		`    --json           ${d("Output as JSON")}`,
