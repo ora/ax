@@ -181,13 +181,12 @@ describe("ax journey: a set", () => {
 		expect(exit).toBe(EXIT.USAGE);
 		expect(stderr).toContain("would start 240 runs");
 		expect(stderr).toContain("Nothing was launched.");
-		expect(stderr).not.toContain("/d?to=");
+		expect(stderr).not.toContain("Next: ax plan");
 	});
 
 	it.each(["preview", "create"] as const)(
-		"links to the workspace Usage page when the %s refuses the plan allowance",
+		"points to ax plan when the %s refuses the plan allowance",
 		async (stage) => {
-			vi.stubEnv("ORA_PLATFORM_URL", "https://api.ora.ai");
 			const over = { ...PREVIEW, runs: { ...PREVIEW.runs, left: 0, fits: false } };
 			const body = { code: "LIMIT_EXCEEDED", message: "No runs remain." };
 			const client = fakeClient({
@@ -197,7 +196,7 @@ describe("ax journey: a set", () => {
 				},
 			});
 			expect((await run({ json: true }, client)).exit).toBe(EXIT.USAGE);
-			expect(stderr).toContain("https://app.ora.ai/d?to=%2F%5Borg%5D%2Fsettings%3Ftab%3Dusage");
+			expect(stderr).toContain("Next: ax plan");
 			expect(JSON.parse(stdout)).toEqual(stage === "preview" ? over : body);
 		},
 	);

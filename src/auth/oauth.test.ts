@@ -71,6 +71,7 @@ describe("where ax signs in", () => {
 			// ax secrets: list the organization's secrets by name (read), create and delete one (write).
 			"secrets:read",
 			"secrets:write",
+			"billing:read",
 			"front.sites:read",
 			"front.sites:write",
 			"front.connect:read",

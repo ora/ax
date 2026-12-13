@@ -1,0 +1,35 @@
+{
+	"success": true,
+	"data": {
+		"current": {
+			"key": "free",
+			"name": "Free"
+		},
+		"runs": {
+			"used": 0,
+			"limit": 30,
+			"left": 30,
+			"resetsAt": "2027-01-01T00:00:00.000Z"
+		},
+		"plans": [
+			{
+				"key": "starter",
+				"name": "Starter",
+				"priceCents": 9900,
+				"interval": "month",
+				"runsPerMonth": 450,
+				"current": false
+			},
+			{
+				"key": "growth",
+				"name": "Growth",
+				"priceCents": 49900,
+				"interval": "month",
+				"runsPerMonth": 1500,
+				"current": false
+			}
+		],
+		"packs": [],
+		"buyUrl": "https://app.ora.ai/e2e-ax-plan-s-workspace-4c0f55/settings?tab=billing&view=plans"
+	}
+}

@@ -25,6 +25,8 @@ export const SECRET_BINDING_FEATURE: PlatformFeature = { scopes: ["secrets:bind"
  */
 export const SECRETS_FEATURE: PlatformFeature = { scopes: ["secrets:read", "secrets:write"] };
 
+export const PLANS_FEATURE: PlatformFeature = { scopes: ["billing:read"] };
+
 /** Front management scopes available at sign-in. Transmitter minting needs a separate approval. */
 export const FRONT_FEATURE: PlatformFeature = {
 	scopes: [
@@ -51,6 +53,7 @@ export const PLATFORM_FEATURES: readonly PlatformFeature[] = [
 	RUNS_FEATURE,
 	SECRET_BINDING_FEATURE,
 	SECRETS_FEATURE,
+	PLANS_FEATURE,
 	FRONT_FEATURE,
 ];
 

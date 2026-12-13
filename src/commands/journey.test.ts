@@ -216,16 +216,11 @@ describe("a standalone evaluation on Ora's front", () => {
 		expect(JSON.parse(String(stdout.mock.calls[0][0])).code).toBe("PRODUCT_REQUIRED");
 	});
 
-	it("points a quota refusal to the workspace Usage page", async () => {
+	it("points a quota refusal to ax plan", async () => {
 		const body = { code: "LIMIT_EXCEEDED", message: "No runs remain." };
 		const { stdout } = server({ status: 402, body });
-		vi.stubEnv("ORA_PLATFORM_URL", "http://api.ora.localhost:8081");
 		expect(await journeyCommand(input)).toBe(2);
-		expect(console.error).toHaveBeenCalledWith(
-			expect.stringContaining(
-				"http://app.ora.localhost:8081/d?to=%2F%5Borg%5D%2Fsettings%3Ftab%3Dusage",
-			),
-		);
+		expect(console.error).toHaveBeenCalledWith(expect.stringContaining("Next: ax plan"));
 		expect(JSON.parse(String(stdout.mock.calls[0][0]))).toEqual(body);
 	});
 });

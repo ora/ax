@@ -37,3 +37,15 @@ it("marks the primary public request and strips the marker and credential on a c
 	expect(new Headers(redirected?.headers).has("x-ora-cli")).toBe(false);
 	expect(new Headers(redirected?.headers).has("authorization")).toBe(false);
 });
+
+it("marks ax plan and ax plan buy as their own commands on the plans read", async () => {
+	const header = async (args: string[]) => {
+		const request = vi.fn<typeof fetch>().mockResolvedValue(new Response());
+		await withCliUsage("1.2.3", args, () =>
+			cliFetch("https://api.ora.ai", "plans", request)("https://api.ora.ai/studio/v1/plans"),
+		);
+		return new Headers(request.mock.calls[0][1]?.headers).get("x-ora-cli");
+	};
+	expect(await header(["plan"])).toMatch(/ plan -$/);
+	expect(await header(["plan", "buy", "starter", "--json"])).toMatch(/ plan-buy j$/);
+});
