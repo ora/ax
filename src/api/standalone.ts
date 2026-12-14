@@ -26,6 +26,48 @@ export type TranscriptEntry =
 			isError?: true;
 	  };
 
+/** Why a run's receipts are not evidence; a reason the platform adds later arrives as any other string. */
+export type OriginReceiptGap =
+	| "journal_unavailable"
+	| "run_mismatch"
+	| "journal_invalid"
+	| "journal_unsealed"
+	| "status_mismatch"
+	| "undeclared_route";
+
+/** One request the agent made to the run's site, as the gateway in front of it recorded it. */
+export interface OriginRead {
+	sequence: number;
+	method: string;
+	/** Scheme and host; empty when the URL could not be read. Never a query string or userinfo. */
+	origin: string;
+	path: string;
+	/** The request carried a query string, which is not shown. */
+	queryRemoved: boolean;
+	/** `origin`: the site itself answered; `upstream`: a stand-in for it answered. */
+	answeredBy: "origin" | "upstream";
+	declaredRoute: boolean;
+	state: "delivered" | "failed" | "pending" | "unknown";
+	status?: number;
+	bytes?: number;
+	bodyDigest?: string;
+	durationMs?: number;
+}
+
+/** What the gateway in front of a run's site recorded: each request the agent made to it, and who answered. */
+export interface OriginReceipts {
+	/** The journal is complete and was checked against the run. It says nothing about what the run read. */
+	verified: boolean;
+	gap?: OriginReceiptGap;
+	/** The gateway's reason for a journal it ended invalid, such as `receipt_capacity_exceeded`. */
+	invalidReason?: string;
+	/** The run was stopped before it ended: these are the reads recorded up to then. */
+	stopped: boolean;
+	collectedAt: string;
+	counts: { total: number; delivered: number; failed: number; pending: number };
+	reads: OriginRead[];
+}
+
 export interface RunTrajectory {
 	steps: JourneyStep[];
 	/** Older APIs include all steps in the array; compact graphs separate the original count. */
@@ -68,6 +110,11 @@ export interface StandaloneEvidence extends StandaloneRun {
 	setup?: Setup | null;
 	/** True when the run read the site without Ora; absent on every other run. */
 	skipAgentFront?: boolean;
+	/**
+	 * On a run without Ora: what the gateway in front of its site recorded. Null while the run is live or when
+	 * the receipts could not be read; absent on every other run, and on a platform that predates it.
+	 */
+	originReceipts?: OriginReceipts | null;
 }
 
 export function runIsLive(run: StandaloneRun): boolean {

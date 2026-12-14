@@ -3,6 +3,7 @@ import { runIsLive, type StandaloneEvidence, type TranscriptEntry } from "../api
 import { plain, stdoutWidth } from "../ui/ansi";
 import { answerRows } from "../ui/answer-text";
 import { buildJourneyTree, drawJourneyTree, journeySummary } from "../ui/graph";
+import { originReceiptLines } from "./origin-receipt-lines";
 
 const wide = () => stdoutWidth(60, 120);
 
@@ -70,5 +71,6 @@ export function printRun(evidence: StandaloneEvidence, json: boolean): void {
 		console.log(`  ${row}`);
 	if (live) console.log(`  ${evidence.state}`);
 	else for (const row of [...answerLines(evidence), ...outcomeLines(evidence)]) console.log(row);
+	for (const row of originReceiptLines(evidence, live)) console.log(row);
 	if (evidence.reportUrl) console.log(`  Report: ${plain(evidence.reportUrl)}`);
 }
