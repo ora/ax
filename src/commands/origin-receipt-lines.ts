@@ -26,13 +26,24 @@ function size(bytes: number): string {
 	return `${(bytes / 1_000_000).toFixed(1)} MB`;
 }
 
-/** Who answered, counted: the site itself, or a stand-in for it. */
-function answerers(reads: OriginRead[]): string {
-	const site = reads.filter((read) => read.answeredBy === "origin").length;
-	const standIn = reads.length - site;
-	const parts = [`${site} answered by the site`];
-	if (standIn > 0) parts.push(`${standIn} by a stand-in`);
-	return parts.join(", ");
+/**
+ * Characters that reorder or hide the text around them on a terminal (bidirectional controls, zero-width
+ * marks). A recorded path is whatever URL the agent asked for, so they would let it rearrange its own line.
+ */
+const HIDDEN_FORMATTING = /[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g;
+
+/** A recorded string as it may reach the terminal: no controls, nothing that reorders or hides text. */
+function visible(value: string): string {
+	return plain(value).replace(HIDDEN_FORMATTING, "");
+}
+
+/** The platform's own counts, worded: nothing here is counted by ax (AGENTS.md invariant 1). */
+function counted(counts: OriginReceipts["counts"]): string {
+	const requests = `${counts.total} ${counts.total === 1 ? "request" : "requests"}`;
+	const endings = [`${counts.delivered} delivered`];
+	if (counts.failed > 0) endings.push(`${counts.failed} failed`);
+	if (counts.pending > 0) endings.push(`${counts.pending} pending`);
+	return `${requests} · ${endings.join(", ")}`;
 }
 
 function verdict(receipts: OriginReceipts): string {
@@ -44,43 +55,52 @@ function verdict(receipts: OriginReceipts): string {
 		const reason = receipts.invalidReason ? ` (${plain(receipts.invalidReason)})` : "";
 		return pc.yellow(`not verified: ${gap}${reason}`);
 	}
-	if (receipts.reads.length === 0)
+	if (receipts.counts.total === 0)
 		return `${pc.green("verified")} ${pc.dim("·")} the agent made no request to the site`;
-	return `${pc.green("verified")} ${pc.dim(`· ${answerers(receipts.reads)}`)}`;
+	return `${pc.green("verified")} ${pc.dim(`· ${counted(receipts.counts)}`)}`;
 }
 
+/**
+ * One read: how it ended when that was not a delivery, then whatever the gateway recorded of it, then who
+ * answered when it was not the site and whether its route was one the run did not declare.
+ */
 function readLine(read: OriginRead): string {
 	const address = read.origin
-		? plain(read.origin + read.path) + (read.queryRemoved ? "?…" : "")
+		? visible(read.origin + read.path) + (read.queryRemoved ? "?…" : "")
 		: "(an address that could not be read)";
-	const ending =
-		read.state === "delivered"
-			? [read.status, read.bytes === undefined ? undefined : size(read.bytes)]
-					.filter((part) => part !== undefined)
-					.join(" · ")
-			: plain(read.state);
-	return `    ${plain(read.method)} ${address}${ending ? `  ${pc.dim(ending)}` : ""}`;
+	const ending = [
+		read.state === "delivered" ? undefined : plain(read.state),
+		read.status,
+		read.bytes === undefined ? undefined : size(read.bytes),
+		read.answeredBy === "origin" ? undefined : "answered by a stand-in",
+		read.declaredRoute ? undefined : "undeclared route",
+	]
+		.filter((part) => part !== undefined)
+		.join(" · ");
+	return `    ${visible(read.method)} ${address}${ending ? `  ${pc.dim(ending)}` : ""}`;
 }
 
 /**
  * What the gateway in front of the run's site recorded, as result lines: nothing for a run that had no
- * gateway (the field is absent) or that is still live, and a line saying so when a finished run's receipts
- * could not be read, which is not the same as a run that read nothing.
+ * gateway (the field is absent) or that is still live. A finished run with no receipts is not a run that read
+ * nothing: ora had not stored them yet (a run canceled elsewhere ends a moment before they are) or could not
+ * read them, so the line says how to ask again.
  */
 export function originReceiptLines(
-	run: Pick<StandaloneEvidence, "originReceipts">,
+	run: Pick<StandaloneEvidence, "originReceipts" | "runId">,
 	live: boolean,
 ): string[] {
 	const receipts = run.originReceipts;
 	if (receipts === undefined || live) return [];
 	if (receipts === null)
 		return [
-			`  ${pc.bold("Site reads")}  ${pc.yellow("not available: the run's receipts could not be read")}`,
+			`  ${pc.bold("Site reads")}  ${pc.yellow(`not available yet: ax run view ${visible(run.runId)} reads them again`)}`,
 		];
 	const stopped = receipts.stopped ? pc.dim(" · stopped early: the reads up to then") : "";
 	const lines = [`  ${pc.bold("Site reads")}  ${verdict(receipts)}${stopped}`];
-	for (const read of receipts.reads.slice(0, LISTED_READS)) lines.push(readLine(read));
-	const more = receipts.reads.length - LISTED_READS;
+	const listed = receipts.reads.slice(0, LISTED_READS);
+	for (const read of listed) lines.push(readLine(read));
+	const more = receipts.counts.total - listed.length;
 	if (more > 0) lines.push(pc.dim(`    … and ${more} more (--json lists every read)`));
 	return lines;
 }

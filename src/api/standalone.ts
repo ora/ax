@@ -64,7 +64,9 @@ export interface OriginReceipts {
 	/** The run was stopped before it ended: these are the reads recorded up to then. */
 	stopped: boolean;
 	collectedAt: string;
+	/** The platform's own counts of the journal's reads; ax words them and counts nothing itself. */
 	counts: { total: number; delivered: number; failed: number; pending: number };
+	/** Every read the journal holds, in order. */
 	reads: OriginRead[];
 }
 
@@ -111,8 +113,9 @@ export interface StandaloneEvidence extends StandaloneRun {
 	/** True when the run read the site without Ora; absent on every other run. */
 	skipAgentFront?: boolean;
 	/**
-	 * On a run without Ora: what the gateway in front of its site recorded. Null while the run is live or when
-	 * the receipts could not be read; absent on every other run, and on a platform that predates it.
+	 * On a run without Ora: what the gateway in front of its site recorded. Null while the run is live, until ora
+	 * has stored them (a run canceled elsewhere ends a moment before they are), or when they could not be read;
+	 * absent on every other run, and on a platform that predates it.
 	 */
 	originReceipts?: OriginReceipts | null;
 }
