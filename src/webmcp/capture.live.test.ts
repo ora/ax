@@ -30,9 +30,8 @@ import { createServer, type Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { captureLocally } from "./capture";
 import type { BrowserEndpoint } from "./cdp";
-import { CdpBrowser, discoverEndpoint } from "./cdp";
+import { discoverEndpoint } from "./cdp";
 import { launchChrome } from "./chrome";
-import { pageContextExpression } from "./vendor/page-context";
 
 const LIVE = process.env.AX_WEBMCP_LIVE === "1";
 const ENDPOINT = process.env.AX_WEBMCP_CHROME ?? "";
@@ -44,7 +43,8 @@ const ENDPOINT = process.env.AX_WEBMCP_CHROME ?? "";
 const PAGE = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>ax capture target</title></head>
 <body><h1>Search</h1><form id="f"><label for="q">Query</label><input id="q" name="q"></form>
-<div hidden>Hidden page instruction</div><div aria-hidden="true">Hidden label</div>
+<div hidden>Hidden page instruction</div><div aria-hidden="true">Trail shoes</div>
+<form>Sizes<input name="nextSibling"><input name="nodeType"><input name="hasAttribute"><input name="parentElement"></form>
 <script type="module">
   const mc = document.modelContext ?? navigator.modelContext;
   if (mc) {
@@ -68,13 +68,14 @@ const PAGE = `<!doctype html>
  */
 const HOOK_TIMEOUT_MS = 90_000;
 
+const LONG_PAGE = `<!doctype html><title>Product page</title><meta name="description" content="Discover products"><nav><a>Pricing</a></nav><p>${"Overview ".repeat(2000)}</p><input value="Private form value">`;
+
 describe.skipIf(!LIVE)("captureLocally against a real Chrome", () => {
 	// Both undefined until `beforeAll` finishes. A hook that times out still runs
 	// `afterAll`, so teardown must not assume either exists.
 	let server: Server | undefined;
 	let url: string;
 	let endpoint: BrowserEndpoint;
-	let contextResourceRequests = 0;
 	let stopChrome: () => Promise<void> = async () => {};
 
 	beforeAll(async () => {
@@ -88,14 +89,13 @@ describe.skipIf(!LIVE)("captureLocally against a real Chrome", () => {
 		// Assigned to a local first, so the rest of the hook is not narrowing the
 		// possibly-undefined field it has to leave behind for teardown.
 		const listener = createServer((req, res) => {
-			if (req.url?.startsWith("/context-resource")) contextResourceRequests++;
 			if (req.url === "/blocked") {
 				res.writeHead(403, { "content-type": "text/html", "cf-mitigated": "challenge" });
 				res.end("<html><body>Just a moment...</body></html>");
 				return;
 			}
 			res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-			res.end(PAGE);
+			res.end(req.url === "/long" ? LONG_PAGE : PAGE);
 		});
 		server = listener;
 		await new Promise<void>((resolve) => listener.listen(0, "127.0.0.1", resolve));
@@ -126,7 +126,7 @@ describe.skipIf(!LIVE)("captureLocally against a real Chrome", () => {
 
 		const page = capture.pages[0];
 		expect(page.error).toBeNull();
-		expect(page.pageContext).toBe("ax capture target Search Query");
+		expect(page.pageContext).toBe("ax capture target Search Query Trail shoes Sizes");
 		expect(page.pageContext).not.toContain("registerTool");
 		expect(page.pageContext).not.toContain("Hidden");
 
@@ -172,35 +172,12 @@ describe.skipIf(!LIVE)("captureLocally against a real Chrome", () => {
 		expect((capture.screenshot?.data.length ?? 0) > 0).toBe(true);
 	}, 90_000);
 
-	it("bounds context without loading resources or changing the page", async () => {
-		const browser = await CdpBrowser.connect(endpoint);
-		const page = await browser.newContext({ entryUrl: url });
-		try {
-			await page.goto(url, 5_000);
-			const before = await page.content();
-			const html = `<title>Product page</title><meta name="description" content="Discover products"><nav><a>Pricing</a></nav><p>${"Overview ".repeat(2000)}</p><img src="${url}context-resource"><iframe src="${url}context-resource"></iframe><input value="Private form value"><script>fetch("${url}context-resource")</script>`;
-			const context = await page.evaluate<string>(pageContextExpression(html));
-			expect(context).toHaveLength(8000);
-			expect(context).toMatch(/^Discover products Product page Pricing Overview/);
-			expect(context).not.toContain("Private form value");
-			expect(await page.content()).toBe(before);
-			expect(
-				await page.evaluate(pageContextExpression(`${" ".repeat(500_000)}Outside bound`)),
-			).toBeNull();
-			expect(await page.evaluate(pageContextExpression("<script>script text</script>"))).toBeNull();
-			expect(
-				await page.evaluate(
-					pageContextExpression(
-						"<html><head><title>Title</title></head><body hidden><p>Hidden body text</p></body></html>",
-					),
-				),
-			).toBe("Title");
-			await page.evaluate("new Promise(resolve => setTimeout(resolve, 100))");
-			expect(contextResourceRequests).toBe(0);
-		} finally {
-			await page.close();
-			browser.close();
-		}
+	it("puts the description first and stops at 8,000 characters", async () => {
+		const capture = await captureLocally({ url: `${url}long`, endpoint, screenshot: false });
+		const context = capture.pages[0].pageContext;
+		expect(context).toHaveLength(8000);
+		expect(context).toMatch(/^Discover products Product page Pricing Overview/);
+		expect(context).not.toContain("Private form value");
 	}, 90_000);
 
 	it("reports a page it could not load as an error, never as an absent surface", async () => {

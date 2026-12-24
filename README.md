@@ -172,8 +172,8 @@ ax webmcp-audit http://localhost:3000
 ```
 
 The dev-loop counterpart to the audit at [webmcp.ora.ai](https://webmcp.ora.ai): check the
-`document.modelContext` tools your page registers *before* you ship it, and get the same answer
-you will get once it is public.
+`document.modelContext` tools your page registers *before* you ship it, judged the way ora
+judges the public page.
 
 Any `http(s)` URL works — a dev server, a staging host, or a site you do not own. A page with no
 WebMCP surface is not an error: it comes back `absent` with the checks that cannot apply marked
@@ -229,12 +229,20 @@ normal, not an error.
 
 **What leaves your machine.** Scoring happens on ora's side, so the capture is uploaded: the page
 URL, every tool your page registers (names, descriptions, JSON Schemas, annotations), the WebMCP
-evidence found in your page's own scripts, up to 8,000 characters of page text, and **a 1280×720 screenshot**.
-The page text helps ora select tasks that fit the page. Scripts and explicitly hidden elements are excluded.
-Point it at a logged-in dev environment and its page text and screenshot can contain private information.
-Local project files are never read or sent.
+evidence found in your page's own scripts, **up to 8,000 characters of the page's text**,
+including text it hides with CSS, and **a 1280×720 screenshot of the page**. Point it at a logged-in or seeded dev environment and the text and
+the screenshot show whatever was on the page. Your source code is never read and never sent.
 
-**Nothing is stored.** A local audit is scored and returned and then forgotten. It never reaches
+**Who reads it.** The models ora uses run at two companies. TypeSafe gets the tools and the page text,
+and its Jev model says which of a visitor's goals your tools can finish. Google gets the tools and the
+screenshot, and the page text too when Jev does not answer. ora asks the same
+models when it audits your public page.
+
+**The goals depend on the type of site.** ora knows the type from its last scan of the address: a
+store is asked to find and buy a product. A `localhost` or staging address has no scan, so it gets
+three general goals, and its score can differ from the public page's.
+
+**ora stores nothing.** A local audit is scored and returned and then forgotten. It never reaches
 the leaderboard, the badge, or your public scorecard — to appear there, publish and run the audit
 on webmcp.ora.ai. Pass `--json` and pipe it to a file if you want to see exactly what was sent
 back; the capture itself is what the report's header describes.

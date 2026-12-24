@@ -42,7 +42,7 @@ import {
 } from "./vendor/capture-verdict";
 import { WEBMCP_SHIM_VERSION } from "./vendor/checks";
 import { declarativeInputSchemas } from "./vendor/declarative-schema";
-import { pageContextExpression } from "./vendor/page-context";
+import { PAGE_CONTEXT_EXPRESSION } from "./vendor/page-context";
 import { isSecurityChallenge } from "./vendor/security-challenge";
 import {
 	DECLARATIVE_SCAN_SNIPPET,
@@ -382,7 +382,7 @@ async function runPassA(
 		const blocked = isSecurityChallenge(status, headers, html);
 		const pageContext = blocked
 			? null
-			: await page.evaluate<string | null>(pageContextExpression(html)).catch((err: unknown) => {
+			: await page.evaluate<string | null>(PAGE_CONTEXT_EXPRESSION).catch((err: unknown) => {
 					if (err instanceof CdpError) return null;
 					throw err;
 				});
