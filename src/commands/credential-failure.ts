@@ -2,6 +2,7 @@ import { KEY_DESTINATION_WHY, KeyDestinationError } from "../api/key-destination
 import { NotSignedInError, SignInEndedError } from "../auth/errors";
 import { errorChain } from "../report/error-chain";
 import type { CommandError } from "../report/json-error";
+import { axCall } from "../report/next-line";
 
 // The one reading of a credential's failure, for every command: no credential, a sign-in ora no
 // longer accepts, or an address ax will not send one to. It looks through wrappers (`cause`), so
@@ -35,7 +36,7 @@ const READINGS: readonly Reading[] = [
 			message: error.message,
 			refusedByOra: false,
 			next: {
-				call: "ax login",
+				call: axCall(["login"]),
 				why: `sign in through your browser, then run ${retry} again; or set ORA_API_KEY to a platform key${otherwise ? `; ${otherwise}` : ""}`,
 			},
 		}),
@@ -46,7 +47,7 @@ const READINGS: readonly Reading[] = [
 			code: "SIGN_IN_ENDED",
 			message: error.message,
 			refusedByOra: true,
-			next: { call: "ax login", why: `sign in again, then run ${retry}` },
+			next: { call: axCall(["login"]), why: `sign in again, then run ${retry}` },
 		}),
 	},
 	{

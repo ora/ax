@@ -1,11 +1,12 @@
 import { createInterface } from "node:readline";
 import { PlatformApiError } from "../api/platform-error";
 import { platformBase } from "../api/platform-origins";
-import { createSetsClient, type SetDocument, type SetsClient } from "../api/sets";
+import { createSetsClient, type SetDocument, type SetRequest, type SetsClient } from "../api/sets";
 import { KeyRejectedError } from "../auth/errors";
-import { SETS_FEATURE } from "../auth/platform-features";
+import { RUNS_FEATURE } from "../auth/platform-features";
 import { type PlatformCredentials, platformCredentials } from "../auth/resolve-credential";
 import { type SetFlags, setRequestOf, wholeNumber } from "../journey-set/args";
+import { checkVerdictLines, renderSavedChecks } from "../journey-set/check-lines";
 import { type EndViewOptions, endNextWhy, endViewLines } from "../journey-set/end-view";
 import { type FollowEnd, followSet } from "../journey-set/follow-set";
 import { onInterrupt } from "../journey-set/interrupt";
@@ -16,8 +17,10 @@ import { isRunLimitError, workspaceUsageStep } from "../journey-set/usage";
 import { errorChain, servedBody } from "../report/error-chain";
 import { type CommandError, reportError } from "../report/json-error";
 import { axCall, type NextStep, placeholder, printNext } from "../report/next-line";
+import { plain } from "../ui/ansi";
 import { credentialFailure } from "./credential-failure";
 import { EXIT } from "./exit-codes";
+import { launchHistory, launchMayHaveStarted } from "./launch-recovery";
 
 // A set of journeys: `ax run set create "<goal>" ["<goal>" ...] --domain <site>` and
 // `ax run set view | list | cancel`. The platform plans, runs, grades and counts a set; ax asks,
@@ -80,25 +83,36 @@ async function follow(
 	return { set, end, cellsShown: terminal && progress?.leftOnScreen() === true };
 }
 
+type LaunchAnswer = "confirmed" | "declined" | "interrupted" | "no-terminal";
+
 export interface SetRunInput extends Seams {
 	goals: readonly string[];
 	flags: SetFlags;
+	/** The request document (`-f`) and the body it resolved to: sent in place of the one goals and flags make. */
+	document?: { file: string; request: SetRequest };
 	yes: boolean;
 	wait?: string;
 	/** Show each change as the platform reports it (its live stream), not only the state line. */
 	watch?: boolean;
 	json: boolean;
-	/** Asks on the terminal; null when there is no terminal or Ctrl-C answers. Tests answer for the person. */
-	ask?: (question: string) => Promise<string | null>;
+	ask?: (question: string) => Promise<LaunchAnswer>;
 }
 
-async function askOnTerminal(question: string): Promise<string | null> {
-	if (!process.stdin.isTTY) return null;
+async function askOnTerminal(question: string): Promise<LaunchAnswer> {
+	if (!process.stdin.isTTY) return "no-terminal";
 	const rl = createInterface({ input: process.stdin, output: process.stderr });
 	try {
-		return await new Promise<string | null>((resolve) => {
-			rl.once("SIGINT", () => resolve(null));
-			rl.question(question, resolve);
+		return await new Promise<LaunchAnswer>((resolve) => {
+			const interrupt = () => resolve("interrupted");
+			process.once("SIGINT", interrupt);
+			rl.once("SIGINT", interrupt);
+			rl.once("close", () => {
+				process.off("SIGINT", interrupt);
+				resolve("declined");
+			});
+			rl.question(question, (answer) =>
+				resolve(/^y(es)?$/i.test(answer.trim()) ? "confirmed" : "declined"),
+			);
 		});
 	} finally {
 		rl.close();
@@ -156,7 +170,7 @@ function failedCall(error: unknown, json: boolean, next: NextStep): number {
 function clientOf(input: Pick<Seams, "client" | "credentials">): SetsClient {
 	if (input.client) return input.client;
 	const base = platformBase();
-	const credential = (input.credentials ?? platformCredentials()).chain.resolve(base, SETS_FEATURE);
+	const credential = (input.credentials ?? platformCredentials()).chain.resolve(base, RUNS_FEATURE);
 	return createSetsClient({ base, credential });
 }
 
@@ -192,7 +206,7 @@ function report(
 	// what the closing lines said, with more, so they are not printed again.
 	const closing = !json && cellsShown && endView ? endViewLines(set, endView) : [];
 	if (json) process.stdout.write(`${JSON.stringify(set, null, 2)}\n`);
-	else if (closing.length > 0) console.log(closing.join("\n"));
+	else if (closing.length > 0) console.log([...closing, ...checkVerdictLines(set)].join("\n"));
 	else console.log(renderReport(set, { cells: !cellsShown }));
 	const aim = closing.length > 0 ? endNextWhy(set) : undefined;
 	const next: NextStep =
@@ -205,19 +219,26 @@ function report(
 
 export async function journeySetRun(input: SetRunInput): Promise<number> {
 	const { json } = input;
-	const usage: NextStep = {
-		call: axCall([
-			"run",
-			"set",
-			"create",
-			placeholder("goal"),
-			"--domain",
-			placeholder("site"),
-			"--levels",
-		]),
-		why: "a set of journeys",
-	};
-	const built = setRequestOf(input.goals, input.flags);
+	const usage: NextStep = input.document
+		? {
+				call: axCall(["run", "set", "create", "-f", input.document.file]),
+				why: "after correcting the document",
+			}
+		: {
+				call: axCall([
+					"run",
+					"set",
+					"create",
+					placeholder("goal"),
+					"--domain",
+					placeholder("site"),
+					"--levels",
+				]),
+				why: "a set of journeys",
+			};
+	const built = input.document
+		? { request: input.document.request }
+		: setRequestOf(input.goals, input.flags);
 	if ("problem" in built)
 		return fail({ code: "INVALID_SET", message: built.problem, next: usage }, EXIT.USAGE, json);
 	const waitMinutes = waitMinutesOf(input.wait);
@@ -253,7 +274,7 @@ export async function journeySetRun(input: SetRunInput): Promise<number> {
 			const answer = await (input.ask ?? askOnTerminal)(
 				`Launch ${preview.runs.total} ${preview.runs.total === 1 ? "run" : "runs"}? [y/N] `,
 			);
-			if (answer === null) {
+			if (answer === "no-terminal") {
 				return fail(
 					{
 						code: "CONFIRMATION_NEEDED",
@@ -268,14 +289,21 @@ export async function journeySetRun(input: SetRunInput): Promise<number> {
 					json,
 				);
 			}
-			if (!/^y(es)?$/i.test(answer.trim())) {
+			if (answer !== "confirmed") {
 				console.error("Nothing was launched.");
-				return EXIT.OK;
+				return answer === "interrupted" ? INTERRUPTED : EXIT.OK;
 			}
 		}
-		created = await client.create(built.request);
 	} catch (error) {
 		return failedCall(error, json, isRunLimitError(error) ? workspaceUsageStep() : usage);
+	}
+	try {
+		created = await client.create(built.request);
+		if (typeof created?.setId !== "string" || !created.setId.trim())
+			throw new Error("The launch response did not include a set ID.");
+	} catch (error) {
+		const next = launchMayHaveStarted(error) ? launchHistory("set", json) : usage;
+		return failedCall(error, json, isRunLimitError(error) ? workspaceUsageStep() : next);
 	}
 
 	console.error(`Set ${created.setId} started.`);
@@ -310,7 +338,11 @@ export async function journeySetView(input: SetViewInput): Promise<number> {
 	};
 	if (!input.id)
 		return fail(
-			{ code: "INVALID_SET", message: "ax run set view needs a set id", next: listStep },
+			{
+				code: "INVALID_SET",
+				message: `ax run set view needs a set id`,
+				next: listStep,
+			},
 			EXIT.USAGE,
 			json,
 		);
@@ -346,6 +378,38 @@ export async function journeySetView(input: SetViewInput): Promise<number> {
 		return failedCall(error, json, listStep);
 	} finally {
 		interrupt.stop();
+	}
+}
+
+export async function journeySetAgents(
+	input: { json: boolean } & Pick<Seams, "client" | "credentials">,
+): Promise<number> {
+	const { json } = input;
+	try {
+		const catalog = await clientOf(input).agents();
+		if (json) process.stdout.write(`${JSON.stringify(catalog, null, 2)}\n`);
+		else if (catalog.agents.length === 0) console.log("No agents available for sets.");
+		else
+			for (const agent of catalog.agents)
+				console.log(plain(agent.id) + (agent.default ? " (default)" : ""));
+		printNext(
+			{
+				call: axCall([
+					"run",
+					"set",
+					"create",
+					placeholder("goal"),
+					"--domain",
+					placeholder("site"),
+				]),
+			},
+			{ stderr: json },
+		);
+		return EXIT.OK;
+	} catch (error) {
+		return failedCall(error, json, {
+			call: axCall(["run", "set", "agents", ...(json ? ["--json"] : [])]),
+		});
 	}
 }
 
@@ -385,6 +449,30 @@ export async function journeySetList(
 	}
 }
 
+export async function journeySetChecks(
+	input: { json: boolean } & Pick<Seams, "client" | "credentials">,
+): Promise<number> {
+	const { json } = input;
+	try {
+		const saved = await clientOf(input).checks();
+		if (json) process.stdout.write(`${JSON.stringify(saved, null, 2)}\n`);
+		else console.log(renderSavedChecks(saved));
+		printNext(
+			{
+				call: `${axCall(["run", "set", "create", placeholder("goal"), "--domain", placeholder("site")])} --check "1:<name>"`,
+				why: "use a saved check on a goal",
+			},
+			{ stderr: json },
+		);
+		return EXIT.OK;
+	} catch (error) {
+		return failedCall(error, json, {
+			call: axCall(["run", "set", "checks", ...(json ? ["--json"] : [])]),
+			why: "once that is fixed",
+		});
+	}
+}
+
 export async function journeySetCancel(
 	input: { id: string | undefined; json: boolean } & Pick<Seams, "client" | "credentials">,
 ): Promise<number> {
@@ -395,7 +483,11 @@ export async function journeySetCancel(
 	};
 	if (!input.id)
 		return fail(
-			{ code: "INVALID_SET", message: "ax run set cancel needs a set id", next: listStep },
+			{
+				code: "INVALID_SET",
+				message: `ax run set cancel needs a set id`,
+				next: listStep,
+			},
 			EXIT.USAGE,
 			json,
 		);

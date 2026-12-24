@@ -1,7 +1,12 @@
 import { platformBase } from "../api/platform-origins";
 import { createSetsClient } from "../api/sets";
-import { runIsLive, type StandaloneRun } from "../api/standalone";
-import { SETS_FEATURE } from "../auth/platform-features";
+import {
+	runIsLive,
+	type StandaloneEvidence,
+	type StandaloneRequest,
+	type StandaloneRun,
+} from "../api/standalone";
+import { RUNS_FEATURE } from "../auth/platform-features";
 import { type PlatformCredentials, platformCredentials } from "../auth/resolve-credential";
 import { onInterrupt } from "../journey-set/interrupt";
 import { watchRun } from "../journey-set/journey-progress";
@@ -12,13 +17,61 @@ import { axCall, type NextStep, placeholder, printNext } from "../report/next-li
 import { credentialFailure } from "./credential-failure";
 import { printRun } from "./journey-run-result";
 import { DEFAULT_WAIT_MINUTES, INTERRUPTED } from "./journey-set";
+import { launchHistory, launchMayHaveStarted } from "./launch-recovery";
 
 export interface JourneyCommandInput {
 	intent: string;
 	domain?: string;
 	agent?: string;
 	model?: string;
+	/** `--skip-agent-front`: the run reads its site without Ora. */
+	skipAgentFront?: boolean;
 	json: boolean;
+	/**
+	 * The request document (`ax run -f`) this run was built from, and the body it resolved to: sent as it is,
+	 * in place of the request the fields above make, and named in the calls a result or a failure suggests,
+	 * with every goal and flag typed beside it (`typed`), so following one starts the same run.
+	 */
+	document?: { file: string; request: StandaloneRequest; typed?: TypedRun };
+}
+
+/** The goal and flags typed on the command line; beside `-f`, what overrides the document. */
+export type TypedRun = Partial<
+	Pick<JourneyCommandInput, "intent" | "domain" | "agent" | "model" | "skipAgentFront">
+>;
+
+/** The request the typed goal and flags make: only the fields given. */
+export function standaloneRequestOf(
+	input: Pick<JourneyCommandInput, "intent" | "domain" | "agent" | "model" | "skipAgentFront">,
+): StandaloneRequest {
+	return {
+		goal: input.intent,
+		...(input.domain !== undefined ? { site: input.domain } : {}),
+		...(input.agent ? { agent: input.agent } : {}),
+		...(input.model ? { model: input.model } : {}),
+		...(input.skipAgentFront ? { skipAgentFront: true } : {}),
+	};
+}
+
+/** The goal and flags typed, as the words that type them again. */
+function typedWords(typed: TypedRun): string[] {
+	return [
+		...(typed.intent ? [typed.intent] : []),
+		...(typed.domain ? ["--domain", typed.domain] : []),
+		...(typed.agent ? [typed.model ? "--harness" : "--agent", typed.agent] : []),
+		...(typed.model ? ["--model", typed.model] : []),
+		...(typed.skipAgentFront ? ["--skip-agent-front"] : []),
+	];
+}
+
+/**
+ * The same run again: the document it came from with every goal and flag typed beside it, or the goal and
+ * flags typed. Following it starts the run this one was, never one the document alone would make.
+ */
+export function sameRun(input: JourneyCommandInput): string[] {
+	if (input.document)
+		return ["run", "-f", input.document.file, ...typedWords(input.document.typed ?? {})];
+	return ["run", ...typedWords(input)];
 }
 
 /** A caller reading JSON keeps reading JSON on the next call. */
@@ -32,39 +85,45 @@ function resultNext(input: JourneyCommandInput): NextStep {
 			why: "the readiness audit: which checks explain what the agent hit",
 		};
 	}
+	// No site, so none was typed: the same run, with one named.
 	return {
-		call: axCall(["run", input.intent, "--domain", placeholder("domain"), ...jsonWords(input)]),
+		call: axCall([...sameRun(input), "--domain", placeholder("domain"), ...jsonWords(input)]),
 		why: "name the site so the run can be traced back to it",
 	};
 }
 
 /**
  * A failed launch points to Usage for an exhausted plan, to sign-in for a credential failure,
- * or back to the same call for a retry.
+ * or to read-only history when the launch may already have succeeded.
  */
 function launchFailure(input: JourneyCommandInput, cause: unknown): CommandError {
 	if (isRunLimitError(cause)) {
 		return { code: "LIMIT_EXCEEDED", message: cause.message, next: workspaceUsageStep() };
 	}
-	const retry = axCall([
-		"run",
-		input.intent,
-		...(input.domain ? ["--domain", input.domain] : []),
-		...(input.agent ? [input.model ? "--harness" : "--agent", input.agent] : []),
-		...(input.model ? ["--model", input.model] : []),
-		...jsonWords(input),
-	]);
-	const otherwise = "with no goal, ax journey --domain <site> runs one of ora's curated tasks free";
+	const retry = axCall([...sameRun(input), ...jsonWords(input)]);
 	return (
-		credentialFailure(cause, { retry, otherwise }) ?? {
+		credentialFailure(cause, { retry }) ?? {
 			code: "PLATFORM_ERROR",
 			message: cause instanceof Error ? cause.message : String(cause),
-			next: {
-				call: retry,
-				why: "retry; if it fails the same way, check your sign-in (ax whoami) or ORA_API_KEY, and ORA_PLATFORM_URL",
-			},
+			next: launchMayHaveStarted(cause)
+				? launchHistory("run", input.json)
+				: { call: retry, why: "after correcting the refusal" },
 		}
 	);
+}
+
+function defaultRunClient(signal: AbortSignal, credentials = platformCredentials()) {
+	const base = platformBase();
+	return createSetsClient({
+		base,
+		credential: credentials.chain.resolve(base, RUNS_FEATURE),
+		signal,
+	});
+}
+
+function runExitCode(run: StandaloneRun): number {
+	if (runIsLive(run)) return 2;
+	return run.state === "succeeded" ? 0 : 1;
 }
 
 /** Create once, follow the native run stream, then read the same run’s stored evidence. */
@@ -75,15 +134,11 @@ export async function journeyCommand(
 	let created: StandaloneRun | undefined;
 	const interrupt = onInterrupt();
 	try {
-		const base = platformBase();
-		const credential = deps.credentials.chain.resolve(base, SETS_FEATURE);
-		const client = createSetsClient({ base, credential, signal: interrupt.signal });
-		created = await client.createRun({
-			goal: input.intent,
-			...(input.domain !== undefined ? { site: input.domain } : {}),
-			...(input.agent ? { agent: input.agent } : {}),
-			...(input.model ? { model: input.model } : {}),
-		});
+		const client = defaultRunClient(interrupt.signal, deps.credentials);
+		const receipt = await client.createRun(input.document?.request ?? standaloneRequestOf(input));
+		if (typeof receipt?.runId !== "string" || !receipt.runId.trim())
+			throw new Error("The launch response did not include a run ID.");
+		created = receipt;
 		console.error(`Run ${created.runId} started.`);
 		const evidence = await watchRun(client, created, {
 			json: input.json,
@@ -91,15 +146,19 @@ export async function journeyCommand(
 			waitMinutes: DEFAULT_WAIT_MINUTES,
 		});
 		printRun(evidence, input.json);
-		if (runIsLive(evidence)) {
+		const exit = runExitCode(evidence);
+		if (exit === 2) {
 			printNext(runViewStep(created.runId, input.json), { stderr: true });
-			return 2;
+		} else {
+			printNext(resultNext(input), { stderr: input.json });
 		}
-		printNext(resultNext(input), { stderr: input.json });
-		return evidence.state === "succeeded" ? 0 : 1;
+		return exit;
 	} catch (cause) {
 		if (interrupt.signal.aborted) {
-			if (created) printNext(runViewStep(created.runId, input.json), { stderr: true });
+			printNext(
+				created ? runViewStep(created.runId, input.json) : launchHistory("run", input.json),
+				{ stderr: true },
+			);
 			return INTERRUPTED;
 		}
 		const error = launchFailure(input, cause);
@@ -122,19 +181,25 @@ function runViewStep(runId: string, json: boolean): NextStep {
 	};
 }
 
-export async function viewRun(runId: string, json: boolean, waitMinutes?: number): Promise<number> {
+/** How `ax run view` prints the run it read: as its journey (`printRun`), or as a request document (`--spec`). */
+export type RunPrinter = (evidence: StandaloneEvidence, json: boolean) => void;
+
+export async function viewRun(
+	runId: string,
+	json: boolean,
+	waitMinutes?: number,
+	print: RunPrinter = printRun,
+): Promise<number> {
 	const interrupt = onInterrupt();
 	try {
-		const base = platformBase();
-		const credential = platformCredentials().chain.resolve(base, SETS_FEATURE);
-		const client = createSetsClient({ base, credential, signal: interrupt.signal });
+		const client = defaultRunClient(interrupt.signal);
 		const run = await client.getRun(runId);
 		const evidence =
 			waitMinutes !== undefined && runIsLive(run)
 				? await watchRun(client, run, { json, waitMinutes, interrupt: interrupt.signal })
 				: run;
-		printRun(evidence, json);
-		return 0;
+		print(evidence, json);
+		return waitMinutes === undefined ? 0 : runExitCode(evidence);
 	} catch (cause) {
 		if (interrupt.signal.aborted) return INTERRUPTED;
 		const next = runViewStep(runId, json);

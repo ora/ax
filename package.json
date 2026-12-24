@@ -1,6 +1,6 @@
 {
 	"name": "ax",
-	"version": "0.18.0",
+	"version": "0.21.0",
 	"description": "Score any site's agent readiness and watch real AI agents navigate it — powered by ora",
 	"type": "module",
 	"packageManager": "pnpm@10.34.5",
@@ -50,7 +50,8 @@
 		"picocolors": "^1",
 		"tsup": "^8",
 		"typescript": "^7.0.2",
-		"vitest": "^4"
+		"vitest": "^4",
+		"yaml": "^2.9.1"
 	},
 	"publishConfig": {
 		"access": "public"

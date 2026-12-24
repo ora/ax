@@ -4,10 +4,16 @@ import list from "./__fixtures__/list.json";
 import preview from "./__fixtures__/preview.json";
 import complete from "./__fixtures__/set-complete.json";
 import running from "./__fixtures__/set-running.json";
+import {
+	COMPLETE_WITH_CHECKS,
+	PREVIEW_WITH_CHECKS,
+	SAVED_CHECKS,
+} from "./__fixtures__/with-checks";
+import { renderSavedChecks } from "./check-lines";
 import { cellText, previewProblem, renderList, renderPreview, renderReport } from "./render";
 
 // The fixtures are the platform's real answers for one set (linear.app, 2 goals, 3 levels, 2 agents,
-// 1 repeat), captured from a local ora on 2026-11-22. Variations are explicit deltas from them.
+// 1 repeat). Variations are explicit deltas from them.
 const PREVIEW = preview as SetPreview;
 const COMPLETE = complete as SetDocument;
 const RUNNING = running as SetDocument;
@@ -169,5 +175,120 @@ describe("renderList", () => {
 		expect(renderList({ sets: [{ ...first, createdAt: "last Tuesday" }] })).toContain(
 			"last Tuesday",
 		);
+	});
+});
+
+describe("a set that compares variants", () => {
+	// Deltas from the real fixtures: the platform groups the rows by variants, and `levels` lists them.
+	const labels: Record<string, string> = {
+		need: "Without MCP",
+		brand: "Linear MCP",
+		exact: "Both MCPs",
+	};
+	const relabel = <T extends { key: string; label: string }>(level: T): T => ({
+		...level,
+		label: labels[level.key],
+	});
+
+	it("heads the report's rows Variant and labels each row from levels[].label", () => {
+		const set = { ...COMPLETE, groups: "variants" as const, levels: COMPLETE.levels.map(relabel) };
+		const text = renderReport(set);
+		expect(text).toMatch(/^ {2}Variant {2,}claude-code/m);
+		expect(text).toMatch(/^ {2}Without MCP {2,}/m);
+		// The gap line is the platform's own words, served as they are; no row is labelled by the old label.
+		expect(text).not.toMatch(/^ {2}Need only/m);
+	});
+
+	// The preview's variants as the platform serves them: keyed like their rows, each setup with the set's own
+	// merged in.
+	const shared = { script: "npm ci" };
+	const variantsPreview = {
+		...PREVIEW,
+		groups: "variants" as const,
+		levels: [
+			{ key: "plain", label: "Without MCP", prompt: null },
+			{ key: "mcp", label: "Linear MCP", prompt: null },
+		],
+		setup: shared,
+		variants: [
+			{
+				key: "plain",
+				label: "Without MCP",
+				baseline: true,
+				agents: ["claude-code"],
+				setup: shared,
+			},
+			{
+				key: "mcp",
+				label: "Linear MCP",
+				baseline: false,
+				agents: ["claude-code"],
+				setup: { ...shared, mcp: [{ name: "linear", url: "https://mcp.linear.app/mcp" }] },
+			},
+		],
+	};
+
+	it("lists the variants in the preview, marking the baseline and naming what each changes", () => {
+		const text = renderPreview(variantsPreview);
+		expect(text).toContain("  Variants:");
+		expect(text).toContain("    Without MCP   baseline");
+		// The shared script is the set's, not a change of either variant.
+		expect(text).toContain("    Linear MCP    mcp");
+		expect(text).not.toContain("the goal as written");
+	});
+
+	it("says a variant that changes nothing runs the set's own setup", () => {
+		const text = renderPreview({
+			...variantsPreview,
+			variants: variantsPreview.variants.map((variant) => ({
+				...variant,
+				baseline: false,
+				setup: shared,
+			})),
+		});
+		expect(text).toContain("    Without MCP   the set's own setup");
+		expect(text).toContain("    Linear MCP    the set's own setup");
+	});
+});
+
+describe("goal checks", () => {
+	it("the preview lists each check under its goal, new or saved, and a goal without any shows none", () => {
+		const text = renderPreview(PREVIEW_WITH_CHECKS);
+		expect(text).toContain(
+			"    Check (new): lowest-entry: Names the lowest-scoring site on the leaderboard, not an entry from the preview",
+		);
+		expect(text).toContain("    Check (saved): cites-source: Links the page the answer came from");
+		expect(renderPreview(PREVIEW)).not.toContain("Check (");
+		expect(text.indexOf("Check (new)")).toBeLessThan(text.indexOf("Goal 2:"));
+	});
+
+	it("the report lists each run's verdict on each check with the platform's reason and votes", () => {
+		const text = renderReport(COMPLETE_WITH_CHECKS);
+		expect(text).toContain("Goal 1 checks");
+		expect(text).toContain("Brand named");
+		expect(text).toContain(
+			"passed  lowest-entry (3 of 3 judges): It named the lowest entry from the full leaderboard.",
+		);
+		expect(text).toContain("did not pass  cites-source (1 of 3 judges): No source link was given.");
+		expect(text).not.toContain("Goal 2 checks");
+	});
+
+	it("says no run has been judged yet when the platform served no verdicts, and prints nothing for a set without checks", () => {
+		const { checkVerdicts: _, ...served } = COMPLETE_WITH_CHECKS;
+		expect(renderReport(served)).toContain("No run has been judged on these yet.");
+		expect(renderReport(COMPLETE)).not.toContain("checks");
+	});
+
+	it("repeats are told apart by their attempt, and a single repeat is not", () => {
+		expect(renderReport({ ...COMPLETE_WITH_CHECKS, repeat: 3 })).toContain("· run 1");
+		expect(renderReport({ ...COMPLETE_WITH_CHECKS, repeat: 1 })).not.toContain("· run 1");
+	});
+
+	it("lists the saved checks as name, id and instructions, or says there are none", () => {
+		const text = renderSavedChecks(SAVED_CHECKS);
+		expect(text.split("\n")[0]).toMatch(
+			/^cites-source\s+3f2c9a1e-7b4d-4e21-9c0a-5d8f1e2b6a73\s+Links the page the answer came from$/,
+		);
+		expect(renderSavedChecks({ checks: [] })).toBe("No saved checks yet.");
 	});
 });

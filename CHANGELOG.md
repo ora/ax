@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.21.0](https://github.com/ora/ax/compare/v0.20.1...v0.21.0) (2026-12-10)
+
+
+### Features
+
+* **run:** --skip-agent-front runs without Ora ([#136](https://github.com/ora/ax/issues/136)) ([4f8af6c](https://github.com/ora/ax/commit/4f8af6c16321a6b1b9f9beacabd93df3ec1eae32))
+
+## [0.20.1](https://github.com/ora/ax/compare/v0.20.0...v0.20.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **run:** read an agent's setup capabilities once per harness ([#133](https://github.com/ora/ax/issues/133)) ([0a87be2](https://github.com/ora/ax/commit/0a87be26daf67a65d424a4e120068fa0cc2634a4))
+
+## [0.20.0](https://github.com/ora/ax/compare/v0.19.0...v0.20.0) (2026-12-09)
+
+
+### Features
+
+* **run:** start runs and sets from a request document ([#129](https://github.com/ora/ax/issues/129)) ([982f525](https://github.com/ora/ax/commit/982f525f943281ca911578ffd5a2a5ced3ab69b6))
+* **sets:** goal checks on a set, and the saved checks listed ([#131](https://github.com/ora/ax/issues/131)) ([2fffb3a](https://github.com/ora/ax/commit/2fffb3af7a34fae242e5bd2f1ddb746430ba6553))
+
+## [0.19.0](https://github.com/ora/ax/compare/v0.18.0...v0.19.0) (2026-12-08)
+
+
+### Features
+
+* **cli:** use Studio v1 for runs and evaluation sets ([#127](https://github.com/ora/ax/issues/127)) ([9b95d84](https://github.com/ora/ax/commit/9b95d841566122103aea60f55a0f52bc407ae6c4))
+
 ## [0.18.0](https://github.com/ora/ax/compare/v0.17.0...v0.18.0) (2026-12-06)
 
 
