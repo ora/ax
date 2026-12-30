@@ -1082,6 +1082,58 @@
     ]
   },
   {
+    "id": "front.questions.answer",
+    "method": "PUT",
+    "path": "/studio/v1/front/sites/{site}/questions/answer",
+    "summary": "Answer a question agents asked to a question",
+    "scope": "front.pages:write",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      }
+    ],
+    "body": [
+      {
+        "name": "question",
+        "required": true,
+        "help": "The question, as the list gives it (case and outer spaces do not matter)",
+        "type": "string"
+      },
+      {
+        "name": "answer",
+        "required": true,
+        "help": "What the site's agent should tell agents that ask this, in plain text",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "id": "front.questions.dismiss",
+    "method": "PUT",
+    "path": "/studio/v1/front/sites/{site}/questions/dismiss",
+    "summary": "Set a question aside",
+    "scope": "front.pages:write",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      }
+    ],
+    "body": [
+      {
+        "name": "question",
+        "required": true,
+        "help": "The question to set aside, as the list gives it",
+        "type": "string"
+      }
+    ]
+  },
+  {
     "id": "front.questions.list",
     "method": "GET",
     "path": "/studio/v1/front/sites/{site}/questions",
@@ -1115,6 +1167,32 @@
         "name": "result",
         "help": "all: every question asked. not_on_site: only the questions the site's pages had nothing for at least once, the gaps worth answering on the website",
         "in": "query"
+      },
+      {
+        "name": "status",
+        "help": "Only the questions with this status",
+        "in": "query"
+      }
+    ]
+  },
+  {
+    "id": "front.questions.reset",
+    "method": "DELETE",
+    "path": "/studio/v1/front/sites/{site}/questions/answers/{answerId}",
+    "summary": "Take back your answer to a question, or its dismissal",
+    "scope": "front.pages:write",
+    "params": [
+      {
+        "name": "site",
+        "required": true,
+        "help": "The site's id, or its hostname (`acme.com`). Store the id: it never changes.",
+        "in": "path"
+      },
+      {
+        "name": "answerId",
+        "required": true,
+        "help": "The saved answer's id: `saved.id` in the site's questions list.",
+        "in": "path"
       }
     ]
   },
