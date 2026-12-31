@@ -1085,7 +1085,7 @@
     "id": "front.questions.answer",
     "method": "PUT",
     "path": "/studio/v1/front/sites/{site}/questions/answer",
-    "summary": "Answer a question agents asked to a question",
+    "summary": "Answer a question agents asked",
     "scope": "front.pages:write",
     "params": [
       {
